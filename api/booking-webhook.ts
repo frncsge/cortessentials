@@ -252,7 +252,7 @@ function buildClientRescheduledEmail(
 
     <div style="border-top: 1px solid #f0f0f0; padding-top: 16px; font-size: 13px; color: #4b5563; line-height: 1.6;">
       <p style="margin: 0;">
-        Questions or need another change? Message us on
+        Questions or need another change? Send a message on
         <a href="${MESSENGER_URL}" style="color: #000000; text-decoration: underline;">Messenger</a>.
       </p>
     </div>
@@ -269,7 +269,7 @@ function buildClientRescheduledEmail(
     buildServicesText(services),
     `Total: ₱${Number(booking.total_price)}`,
     ``,
-    `Questions? Message us on Messenger: ${MESSENGER_URL}`,
+    `Questions? Send a message on Messenger: ${MESSENGER_URL}`,
   ]
     .filter((line) => line !== "")
     .join("\n");
@@ -319,7 +319,7 @@ function buildClientCancelledEmail(booking: BookingRecord, appUrl: string) {
     </div>
 
     <p style="margin: 0; font-size: 13px; color: #4b5563; line-height: 1.6;">
-      If this was a mistake or you'd like to re-book, you can reserve a new slot anytime or message us on
+      If this was a mistake or you'd like to re-book, you can reserve a new slot anytime or send a message on
       <a href="${MESSENGER_URL}" style="color: #000000; text-decoration: underline;">Messenger</a>.
     </p>
 
@@ -332,7 +332,7 @@ function buildClientCancelledEmail(booking: BookingRecord, appUrl: string) {
     `Cancelled Slot: ${displayDate}, ${timeRange}`,
     ``,
     appUrl ? `Book a new time: ${appUrl}/book` : "",
-    `Or message us on Messenger: ${MESSENGER_URL}`,
+    `Or send a message on Messenger: ${MESSENGER_URL}`,
   ]
     .filter((line) => line !== "")
     .join("\n");
