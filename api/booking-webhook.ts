@@ -212,7 +212,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     servicesText,
     `Total: ₱${Number(booking.total_price)}`,
     booking.notes ? `\nNotes: "${booking.notes}"` : "",
-    appUrl ? `\nView in Admin: ${appUrl}/admin` : "",
+    appUrl ? `\nView Bookings: ${appUrl}/admin` : "",
   ]
     .filter((line) => line !== "")
     .join("\n");
