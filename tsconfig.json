@@ -15,5 +15,5 @@
     "allowJs": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src", "api"]
 }
