@@ -97,8 +97,7 @@ create policy "Public can read weekly hours"
 create policy "Public can read date overrides"
   on public.date_overrides for select to anon using (true);
 
-create policy "Public can read blocked times"
-  on public.blocked_times for select to anon using (true);
+-- Note: Public (anon) does NOT read blocked_times directly (uses get_busy_ranges RPC so private reasons stay hidden)
 
 -- Public (anon) creates bookings exclusively via the validated create_booking() RPC below (no direct INSERT)
 
@@ -322,4 +321,5 @@ begin
 end;
 $$;
 
-grant execute on function public.create_booking(date, time, uuid[], text, text, text, text) to anon, authenticated;
+-- Public bookings go through /api/book (Cloudflare Turnstile + service_role), not direct anon RPC calls
+grant execute on function public.create_booking(date, time, uuid[], text, text, text, text) to authenticated, service_role;

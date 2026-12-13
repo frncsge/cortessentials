@@ -45,6 +45,7 @@ export default function Book() {
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [clientDetails, setClientDetails] = useState<ClientDetailsFormValues>({
     name: "",
     phone: "",
@@ -269,47 +270,66 @@ export default function Book() {
         })
       : [];
 
-  const handleConfirmBooking = async (details: ClientDetailsPayload) => {
+  const handleConfirmBooking = async (
+    details: ClientDetailsPayload,
+    turnstileToken: string,
+  ) => {
     if (!selectedTime || selectedServices.length === 0) return;
 
     setSubmitting(true);
     setSubmitError(null);
 
-    const { error } = await supabase.rpc("create_booking", {
-      p_booking_date: selectedDate,
-      p_start_time: selectedTime,
-      p_service_ids: selectedServices.map((s) => s.id),
-      p_client_name: details.client_name,
-      p_client_phone: details.client_phone,
-      p_client_email: details.client_email,
-      p_notes: details.notes,
-    });
+    try {
+      const response = await fetch("/api/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          turnstileToken,
+          booking_date: selectedDate,
+          start_time: selectedTime,
+          service_ids: selectedServices.map((s) => s.id),
+          client_name: details.client_name,
+          client_phone: details.client_phone,
+          client_email: details.client_email,
+          notes: details.notes,
+        }),
+      });
 
-    setSubmitting(false);
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
 
-    if (error) {
-      // Refresh busy ranges if the slot became unavailable
-      if (
-        error.message.includes("just booked") ||
-        error.message.includes("unavailable")
-      ) {
-        const { data: latestBusy } = await supabase.rpc("get_busy_ranges", {
-          target_date: selectedDate,
-        });
-        if (latestBusy) setBusyRanges(latestBusy);
-        setSelectedTime(null);
+      if (!response.ok) {
+        const message =
+          result.error ||
+          "Something went wrong while saving your booking. Please try again.";
+
+        // Refresh busy ranges if the slot became unavailable
+        if (
+          message.includes("just booked") ||
+          message.includes("unavailable")
+        ) {
+          const { data: latestBusy } = await supabase.rpc("get_busy_ranges", {
+            target_date: selectedDate,
+          });
+          if (latestBusy) setBusyRanges(latestBusy);
+          setSelectedTime(null);
+        }
+
+        setTurnstileResetKey((prev) => prev + 1);
+        setSubmitError(message);
+        return;
       }
 
-      setSubmitError(
-        error.message ||
-          "Something went wrong while saving your booking. Please try again.",
-      );
-      return;
+      queryClient.invalidateQueries({ queryKey: ["admin", "bookings"] });
+      setConfirmedClientName(details.client_name);
+      goToStep(4);
+    } catch {
+      setTurnstileResetKey((prev) => prev + 1);
+      setSubmitError("Network error. Please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
-
-    queryClient.invalidateQueries({ queryKey: ["admin", "bookings"] });
-    setConfirmedClientName(details.client_name);
-    goToStep(4);
   };
 
   const handleBookAnother = () => {
@@ -444,6 +464,7 @@ export default function Book() {
                     totalPrice={totalPrice}
                     submitting={submitting}
                     submitError={submitError}
+                    turnstileResetKey={turnstileResetKey}
                     onSubmit={handleConfirmBooking}
                     onBack={() => goToStep(2)}
                   />

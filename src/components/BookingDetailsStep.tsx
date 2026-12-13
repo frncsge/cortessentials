@@ -2,6 +2,9 @@ import { useState } from "react";
 import { LuArrowLeft } from "react-icons/lu";
 import type { Service } from "../types/serviceType";
 import BookingSummary from "./BookingSummary";
+import TurnstileWidget from "./TurnstileWidget";
+
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 
 export type ClientDetailsFormValues = {
   name: string;
@@ -26,7 +29,11 @@ type BookingDetailsStepProps = {
   totalPrice: number;
   submitting: boolean;
   submitError: string | null;
-  onSubmit: (details: ClientDetailsPayload) => Promise<void>;
+  turnstileResetKey: number;
+  onSubmit: (
+    details: ClientDetailsPayload,
+    turnstileToken: string,
+  ) => Promise<void>;
   onBack: () => void;
 };
 
@@ -39,10 +46,12 @@ export default function BookingDetailsStep({
   totalPrice,
   submitting,
   submitError,
+  turnstileResetKey,
   onSubmit,
   onBack,
 }: BookingDetailsStepProps) {
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,13 +75,21 @@ export default function BookingDetailsStep({
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError("Please complete the verification check first.");
+      return;
+    }
+
     setError(null);
-    await onSubmit({
-      client_name: trimmedName,
-      client_phone: trimmedPhone,
-      client_email: trimmedEmail,
-      notes: values.notes.trim() || null,
-    });
+    await onSubmit(
+      {
+        client_name: trimmedName,
+        client_phone: trimmedPhone,
+        client_email: trimmedEmail,
+        notes: values.notes.trim() || null,
+      },
+      turnstileToken,
+    );
   };
 
   const displayError = error || submitError;
@@ -168,13 +185,23 @@ export default function BookingDetailsStep({
           />
         </div>
 
+        <TurnstileWidget
+          siteKey={TURNSTILE_SITE_KEY}
+          resetKey={turnstileResetKey}
+          onVerify={(token) => {
+            setTurnstileToken(token);
+            setError(null);
+          }}
+          onExpire={() => setTurnstileToken("")}
+        />
+
         {displayError && (
           <p className="text-sm text-red-600">{displayError}</p>
         )}
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
           className="btn-primary w-full text-sm"
         >
           {submitting
