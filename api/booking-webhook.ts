@@ -142,7 +142,7 @@ function buildBarberNewBookingEmail(booking: BookingRecord, appUrl: string) {
           href="${escapeHtml(appUrl)}/admin"
           style="display: inline-block; background-color: #000000; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 500; padding: 12px 24px; border-radius: 8px;"
         >
-          View in Admin Dashboard
+          View Bookings
         </a>
       </div>
     `
