@@ -57,7 +57,11 @@ export default function Book() {
   const goToStep = (nextStep: 1 | 2 | 3 | 4) => {
     setSubmitError(null);
     setStep(nextStep);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: nextStep === 4 ? "instant" : "smooth",
+    });
   };
 
   // Fetch active services & weekly hours on mount

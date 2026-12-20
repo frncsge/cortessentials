@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "motion/react";
 import type { Service } from "../types/serviceType";
@@ -20,6 +21,10 @@ export default function BookingConfirmation({
   onBookAnother,
 }: BookingConfirmationProps) {
   const prefersReducedMotion = useReducedMotion();
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, []);
 
   const fadeUp = (delay: number) =>
     prefersReducedMotion
