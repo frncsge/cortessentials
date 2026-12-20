@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Modal from "../../components/Modal";
 import AdminServiceCard from "../../components/AdminServiceCard";
+import { AdminServiceCardSkeleton, Skeleton } from "../../components/Skeleton";
 import ServiceForm from "../../components/ServiceForm";
 import { supabase } from "../../lib/supabase";
 import type { Service, ServicePayload } from "../../types/serviceType";
@@ -133,9 +134,13 @@ export default function AdminServices() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-heading">Services</h1>
-          <span className="text-muted text-sm">
-            {activeCount} active · {services.length} total
-          </span>
+          {loading ? (
+            <Skeleton className="h-4 w-28 mt-1" />
+          ) : (
+            <span className="text-muted text-sm">
+              {activeCount} active · {services.length} total
+            </span>
+          )}
         </div>
         <button className="btn-primary text-sm" onClick={handleOpenAdd}>
           + Add Service
@@ -155,7 +160,12 @@ export default function AdminServices() {
       </Modal>
 
       {loading ? (
-        <p className="text-muted text-sm">Loading services...</p>
+        <div className="space-y-3" role="status" aria-label="Loading services">
+          <span className="sr-only">Loading services...</span>
+          {[1, 2, 3, 4].map((n) => (
+            <AdminServiceCardSkeleton key={n} />
+          ))}
+        </div>
       ) : services.length === 0 ? (
         <div className="card p-8 text-center text-muted text-sm">
           No services yet. Click "+ Add Service" to add your first one.

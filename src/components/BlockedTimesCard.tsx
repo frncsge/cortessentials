@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LuTrash2 } from "react-icons/lu";
 import type { BlockedTime } from "../types/scheduleType";
 import { formatTime } from "../utils/time";
+import { Skeleton } from "./Skeleton";
 
 export type BlockedTimePayload = {
   start_time: string;
@@ -168,7 +169,26 @@ export default function BlockedTimesCard({
       )}
 
       {loading ? (
-        <p className="text-sm text-muted">Loading...</p>
+        <div
+          className="divide-y divide-black/5"
+          role="status"
+          aria-label="Loading blocked times"
+        >
+          <span className="sr-only">Loading blocked times...</span>
+          {[1, 2].map((n) => (
+            <div
+              key={n}
+              className="py-2.5 flex items-center justify-between gap-3"
+              aria-hidden="true"
+            >
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+              <Skeleton className="h-8 w-8 rounded-lg shrink-0" />
+            </div>
+          ))}
+        </div>
       ) : blockedTimes.length === 0 ? (
         !isAdding && (
           <p className="pt-2 italic text-sm text-muted">

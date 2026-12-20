@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { WeeklyHour } from "../types/scheduleType";
 import { formatTime } from "../utils/time";
+import { Skeleton } from "./Skeleton";
 
 type WeeklyHoursCardProps = {
   weeklyHours: WeeklyHour[];
@@ -82,7 +83,23 @@ export default function WeeklyHoursCard({
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {loading ? (
-        <p className="text-sm text-muted py-4">Loading weekly hours...</p>
+        <div
+          className="divide-y divide-black/5"
+          role="status"
+          aria-label="Loading weekly hours"
+        >
+          <span className="sr-only">Loading weekly hours...</span>
+          {DAY_NAMES.map((day) => (
+            <div
+              key={day}
+              className="py-3 flex items-center justify-between"
+              aria-hidden="true"
+            >
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-36" />
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="divide-y divide-black/5">
           {isEditing
@@ -177,8 +194,9 @@ export default function WeeklyHoursCard({
             {saving ? "Saving..." : "Save"}
           </button>
         </div>
+      ) : loading ? (
+        <Skeleton className="h-9 w-16 rounded-lg self-end" />
       ) : (
-        !loading &&
         weeklyHours.length > 0 && (
           <button
             type="button"

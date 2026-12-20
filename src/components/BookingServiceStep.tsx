@@ -1,6 +1,7 @@
 import { LuCheck, LuClock3 } from "react-icons/lu";
 import type { Service } from "../types/serviceType";
 import { formatDuration } from "../utils/time";
+import { BookingServiceCardSkeleton } from "./Skeleton";
 
 type BookingServiceStepProps = {
   services: Service[];
@@ -25,12 +26,14 @@ export default function BookingServiceStep({
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((n) => (
-            <div
-              key={n}
-              className="card p-4 h-20 animate-pulse bg-neutral-100"
-            />
+        <div
+          className="space-y-3"
+          role="status"
+          aria-label="Loading services"
+        >
+          <span className="sr-only">Loading services...</span>
+          {[1, 2, 3, 4].map((n) => (
+            <BookingServiceCardSkeleton key={n} />
           ))}
         </div>
       ) : services.length === 0 ? (

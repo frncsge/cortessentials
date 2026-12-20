@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { DateOverride, WeeklyHour } from "../types/scheduleType";
 import { formatTime } from "../utils/time";
+import { Skeleton } from "./Skeleton";
 
 type OverrideMode = "default" | "custom" | "closed";
 
@@ -104,22 +105,31 @@ export default function DateOverrideCard({
   return (
     <div className="card p-5 space-y-4">
       <div className="flex items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h3 className="font-medium mb-1">Scheduled Hours</h3>
 
-          <p className="text-sm text-muted">
-            {loading ? "Loading..." : getStatusLabel()}
-          </p>
+          {loading ? (
+            <div role="status" aria-label="Loading scheduled hours">
+              <span className="sr-only">Loading scheduled hours...</span>
+              <Skeleton className="h-4 w-48 max-w-full mt-1" />
+            </div>
+          ) : (
+            <p className="text-sm text-muted">{getStatusLabel()}</p>
+          )}
         </div>
 
-        {!isEditing && !loading && (
-          <button
-            type="button"
-            onClick={handleEdit}
-            className="btn-outline text-sm"
-          >
-            Edit
-          </button>
+        {loading ? (
+          <Skeleton className="h-9 w-16 rounded-lg shrink-0" />
+        ) : (
+          !isEditing && (
+            <button
+              type="button"
+              onClick={handleEdit}
+              className="btn-outline text-sm"
+            >
+              Edit
+            </button>
+          )
         )}
       </div>
 

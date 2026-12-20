@@ -9,6 +9,7 @@ import type { Booking, BookingStatus } from "../../types/bookingType";
 import { supabase } from "../../lib/supabase";
 import Calendar from "../../components/Calendar";
 import BookingCard from "../../components/BookingCard";
+import { BookingCardSkeleton, Skeleton } from "../../components/Skeleton";
 import Modal from "../../components/Modal";
 import EditBookingForm, {
   type UpdateBookingPayload,
@@ -146,14 +147,23 @@ export default function AdminBookings() {
             <h2 className="font-display text-subheading">
               {formatDisplayDate(selectedDate)}
             </h2>
-            <span className="text-muted">
-              {selectedDateBookings.length}{" "}
-              {selectedDateBookings.length === 1 ? "Booking" : "Bookings"}
-            </span>
+            {loading ? (
+              <Skeleton className="h-4 w-20" />
+            ) : (
+              <span className="text-muted">
+                {selectedDateBookings.length}{" "}
+                {selectedDateBookings.length === 1 ? "Booking" : "Bookings"}
+              </span>
+            )}
           </div>
 
           {loading ? (
-            <p className="text-sm text-muted">Loading bookings...</p>
+            <div className="space-y-3" role="status" aria-label="Loading bookings">
+              <span className="sr-only">Loading bookings...</span>
+              {[1, 2, 3].map((n) => (
+                <BookingCardSkeleton key={n} />
+              ))}
+            </div>
           ) : selectedDateBookings.length === 0 ? (
             <div className="card p-8 text-center text-muted">
               No bookings for this day.

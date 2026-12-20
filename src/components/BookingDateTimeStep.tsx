@@ -1,5 +1,6 @@
 import { LuArrowLeft } from "react-icons/lu";
 import Calendar from "./Calendar";
+import { Skeleton } from "./Skeleton";
 import { formatDisplayDate } from "../utils/date";
 import { formatDuration, formatTime } from "../utils/time";
 
@@ -75,12 +76,14 @@ export default function BookingDateTimeStep({
           </div>
 
           {loadingSchedule || loadingSlots ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div
+              className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+              role="status"
+              aria-label="Loading available times"
+            >
+              <span className="sr-only">Loading available times...</span>
               {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div
-                  key={n}
-                  className="h-10 rounded-lg bg-neutral-100 animate-pulse"
-                />
+                <Skeleton key={n} className="h-10 rounded-lg" />
               ))}
             </div>
           ) : !hasOpenDateInMonth ? (
