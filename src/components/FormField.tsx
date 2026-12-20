@@ -12,37 +12,37 @@ type BaseFieldProps = {
   label: string;
   optional?: boolean;
   error?: string | null;
+  hasError?: boolean;
   shakeKey?: number;
   hint?: ReactNode;
 };
 
 export type FormInputProps = BaseFieldProps &
-  Omit<ComponentPropsWithRef<"input">, "id">;
+  Omit<ComponentPropsWithRef<"input">, "id"> & {
+    endAdornment?: ReactNode;
+  };
 
 export type FormTextareaProps = BaseFieldProps &
   Omit<ComponentPropsWithRef<"textarea">, "id">;
 
-function useShakeRef<T extends HTMLElement>(
-  externalRef: Ref<T> | undefined,
-  error?: string | null,
+function useShakeTarget<T extends HTMLElement>(
+  isInvalid: boolean,
   shakeKey?: number,
 ) {
-  const innerRef = useRef<T | null>(null);
-
-  useImperativeHandle(externalRef, () => innerRef.current as T);
+  const targetRef = useRef<T | null>(null);
 
   useEffect(() => {
-    const el = innerRef.current;
+    const el = targetRef.current;
     if (!el) return;
 
     el.classList.remove("animate-input-shake");
-    if (!error || !shakeKey) return;
+    if (!isInvalid || !shakeKey) return;
 
     void el.offsetWidth;
     el.classList.add("animate-input-shake");
-  }, [error, shakeKey]);
+  }, [isInvalid, shakeKey]);
 
-  return innerRef;
+  return targetRef;
 }
 
 export function FormInput({
@@ -50,19 +50,54 @@ export function FormInput({
   label,
   optional,
   error,
+  hasError,
   shakeKey,
   hint,
+  endAdornment,
   className = "",
   onAnimationEnd,
   ref,
   ...inputProps
 }: FormInputProps) {
-  const mergedRef = useShakeRef(ref, error, shakeKey);
+  const isInvalid = Boolean(error) || Boolean(hasError);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const wrapperShakeRef = useShakeTarget<HTMLDivElement>(
+    Boolean(endAdornment) && isInvalid,
+    shakeKey,
+  );
+  const inputShakeRef = useShakeTarget<HTMLInputElement>(
+    !endAdornment && isInvalid,
+    shakeKey,
+  );
+
+  useImperativeHandle(ref as Ref<HTMLInputElement>, () =>
+    (endAdornment ? inputRef.current : inputShakeRef.current) as HTMLInputElement,
+  );
+
   const errorId = error ? `${id}-error` : undefined;
   const hintId = !error && hint ? `${id}-hint` : undefined;
 
+  const inputElement = (
+    <input
+      ref={endAdornment ? inputRef : inputShakeRef}
+      id={id}
+      aria-invalid={isInvalid}
+      aria-describedby={errorId ?? hintId}
+      onAnimationEnd={(e) => {
+        if (!endAdornment && e.animationName === "input-shake") {
+          e.currentTarget.classList.remove("animate-input-shake");
+        }
+        onAnimationEnd?.(e);
+      }}
+      className={`input-field text-base sm:text-sm ${
+        endAdornment ? "pr-10!" : ""
+      } ${isInvalid ? "input-field-error" : ""} ${className}`.trim()}
+      {...inputProps}
+    />
+  );
+
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 min-w-0">
       <label htmlFor={id} className="block text-sm font-medium">
         {label}
         {optional && (
@@ -73,22 +108,22 @@ export function FormInput({
         )}
       </label>
 
-      <input
-        ref={mergedRef}
-        id={id}
-        aria-invalid={Boolean(error)}
-        aria-describedby={errorId ?? hintId}
-        onAnimationEnd={(e) => {
-          if (e.animationName === "input-shake") {
-            e.currentTarget.classList.remove("animate-input-shake");
-          }
-          onAnimationEnd?.(e);
-        }}
-        className={`input-field text-base sm:text-sm ${
-          error ? "input-field-error" : ""
-        } ${className}`.trim()}
-        {...inputProps}
-      />
+      {endAdornment ? (
+        <div
+          ref={wrapperShakeRef}
+          onAnimationEnd={(e) => {
+            if (e.animationName === "input-shake") {
+              e.currentTarget.classList.remove("animate-input-shake");
+            }
+          }}
+          className="relative"
+        >
+          {inputElement}
+          {endAdornment}
+        </div>
+      ) : (
+        inputElement
+      )}
 
       {error ? (
         <p id={errorId} className="text-xs text-red-600">
@@ -108,6 +143,7 @@ export function FormTextarea({
   label,
   optional,
   error,
+  hasError,
   shakeKey,
   hint,
   className = "",
@@ -115,12 +151,22 @@ export function FormTextarea({
   ref,
   ...textareaProps
 }: FormTextareaProps) {
-  const mergedRef = useShakeRef(ref, error, shakeKey);
+  const isInvalid = Boolean(error) || Boolean(hasError);
+  const textareaShakeRef = useShakeTarget<HTMLTextAreaElement>(
+    isInvalid,
+    shakeKey,
+  );
+
+  useImperativeHandle(
+    ref as Ref<HTMLTextAreaElement>,
+    () => textareaShakeRef.current as HTMLTextAreaElement,
+  );
+
   const errorId = error ? `${id}-error` : undefined;
   const hintId = !error && hint ? `${id}-hint` : undefined;
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 min-w-0">
       <label htmlFor={id} className="block text-sm font-medium">
         {label}
         {optional && (
@@ -132,9 +178,9 @@ export function FormTextarea({
       </label>
 
       <textarea
-        ref={mergedRef}
+        ref={textareaShakeRef}
         id={id}
-        aria-invalid={Boolean(error)}
+        aria-invalid={isInvalid}
         aria-describedby={errorId ?? hintId}
         onAnimationEnd={(e) => {
           if (e.animationName === "input-shake") {
@@ -143,7 +189,7 @@ export function FormTextarea({
           onAnimationEnd?.(e);
         }}
         className={`input-field text-base sm:text-sm resize-none ${
-          error ? "input-field-error" : ""
+          isInvalid ? "input-field-error" : ""
         } ${className}`.trim()}
         {...textareaProps}
       />

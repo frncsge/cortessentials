@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuTriangleAlert } from "react-icons/lu";
 import { supabase } from "../lib/supabase";
 import type { BookedService, Booking } from "../types/bookingType";
@@ -9,6 +9,10 @@ import {
   formatTime,
   timeToMinutes,
 } from "../utils/time";
+import { FormInput, FormTextarea } from "./FormField";
+
+type EditBookingField = "date" | "time";
+type FieldErrors = Partial<Record<EditBookingField, string>>;
 
 export type UpdateBookingPayload = {
   booking_date: string;
@@ -56,7 +60,22 @@ export default function EditBookingForm({
   );
   const [daySchedule, setDaySchedule] = useState<DaySchedule | null>(null);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [shakeKey, setShakeKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  const dateRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
+
+  const clearFieldError = (field: EditBookingField) => {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
 
   // Merge active catalog services with any already-booked service (in case one was hidden/deleted)
   const selectableServices: BookedService[] = [
@@ -207,32 +226,47 @@ export default function EditBookingForm({
         ? prev.filter((s) => s.id !== item.id)
         : [...prev, item],
     );
+    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const nextErrors: FieldErrors = {};
+
     if (!bookingDate) {
-      setError("Please select a date.");
-      return;
+      nextErrors.date = "Please select a date.";
     }
 
     if (!startTime) {
-      setError("Please select a start time.");
-      return;
+      nextErrors.time = "Please select a start time.";
+    } else if (
+      selectedServices.length > 0 &&
+      timeToMinutes(startTime) + totalDuration > 24 * 60
+    ) {
+      nextErrors.time = "Selected time extends past midnight.";
     }
 
-    if (selectedServices.length === 0) {
-      setError("Select at least one service.");
-      return;
-    }
+    const serviceError =
+      selectedServices.length === 0 ? "Select at least one service." : null;
 
-    if (timeToMinutes(startTime) + totalDuration > 24 * 60) {
-      setError("Selected time extends past midnight.");
+    if (Object.keys(nextErrors).length > 0 || serviceError) {
+      setFieldErrors(nextErrors);
+      setError(serviceError);
+      if (Object.keys(nextErrors).length > 0) {
+        setShakeKey((prev) => prev + 1);
+      }
+
+      if (nextErrors.date) {
+        dateRef.current?.focus();
+      } else if (nextErrors.time) {
+        timeRef.current?.focus();
+      }
       return;
     }
 
     setSaving(true);
+    setFieldErrors({});
     setError(null);
 
     try {
@@ -251,7 +285,7 @@ export default function EditBookingForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-4">
       {/* Read-only Client Context */}
       <div className="rounded-lg bg-neutral-50 border border-black/5 px-3.5 py-2.5">
         <p className="text-sm font-medium">{booking.client_name}</p>
@@ -262,31 +296,35 @@ export default function EditBookingForm({
 
       {/* Date & Time */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1 min-w-0">
-          <label htmlFor="edit-booking-date" className="block text-sm font-medium">
-            Date
-          </label>
-          <input
-            id="edit-booking-date"
-            type="date"
-            value={bookingDate}
-            onChange={(e) => setBookingDate(e.target.value)}
-            className="input-field block min-w-0 max-w-full appearance-none text-base sm:text-sm"
-          />
-        </div>
+        <FormInput
+          ref={dateRef}
+          id="edit-booking-date"
+          label="Date"
+          type="date"
+          value={bookingDate}
+          onChange={(e) => {
+            setBookingDate(e.target.value);
+            clearFieldError("date");
+          }}
+          error={fieldErrors.date}
+          shakeKey={shakeKey}
+          className="block min-w-0 max-w-full appearance-none"
+        />
 
-        <div className="space-y-1 min-w-0">
-          <label htmlFor="edit-booking-time" className="block text-sm font-medium">
-            Start Time
-          </label>
-          <input
-            id="edit-booking-time"
-            type="time"
-            value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
-            className="input-field block min-w-0 max-w-full appearance-none text-base sm:text-sm"
-          />
-        </div>
+        <FormInput
+          ref={timeRef}
+          id="edit-booking-time"
+          label="Start Time"
+          type="time"
+          value={startTime}
+          onChange={(e) => {
+            setStartTime(e.target.value);
+            clearFieldError("time");
+          }}
+          error={fieldErrors.time}
+          shakeKey={shakeKey}
+          className="block min-w-0 max-w-full appearance-none"
+        />
       </div>
 
       {startTime && endTime && (
@@ -357,19 +395,15 @@ export default function EditBookingForm({
       </div>
 
       {/* Notes */}
-      <div className="space-y-1">
-        <label htmlFor="edit-booking-notes" className="block text-sm font-medium">
-          Notes <span className="text-muted font-normal">(optional)</span>
-        </label>
-        <textarea
-          id="edit-booking-notes"
-          rows={2}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Add a note for this booking..."
-          className="input-field text-base sm:text-sm resize-none"
-        />
-      </div>
+      <FormTextarea
+        id="edit-booking-notes"
+        label="Notes"
+        optional
+        rows={2}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="Add a note for this booking..."
+      />
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
