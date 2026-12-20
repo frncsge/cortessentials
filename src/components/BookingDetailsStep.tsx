@@ -1,10 +1,22 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LuArrowLeft } from "react-icons/lu";
 import type { Service } from "../types/serviceType";
+import {
+  normalizePhilippinePhone,
+  validateEmail,
+  validatePhilippinePhone,
+} from "../utils/validation";
 import BookingSummary from "./BookingSummary";
+import { FormInput, FormTextarea } from "./FormField";
 import TurnstileWidget from "./TurnstileWidget";
 
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
+const TURNSTILE_SITE_KEY =
+  import.meta.env.DEV && import.meta.env.VITE_SKIP_TURNSTILE === "true"
+    ? ""
+    : (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "");
+
+type ValidatedField = "name" | "phone" | "email";
+type FieldErrors = Partial<Record<ValidatedField, string>>;
 
 export type ClientDetailsFormValues = {
   name: string;
@@ -50,28 +62,74 @@ export default function BookingDetailsStep({
   onSubmit,
   onBack,
 }: BookingDetailsStepProps) {
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [shakeKey, setShakeKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  const handleFieldChange = (
+    field: keyof ClientDetailsFormValues,
+    value: string,
+  ) => {
+    onChange({ ...values, [field]: value });
+    if (field !== "notes" && fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const trimmedName = values.name.trim();
-    const trimmedPhone = values.phone.trim();
     const trimmedEmail = values.email.trim();
+    const nextErrors: FieldErrors = {};
 
     if (!trimmedName) {
-      setError("Please enter your full name.");
+      nextErrors.name = "Please enter your full name.";
+    } else if (trimmedName.length > 120) {
+      nextErrors.name = "Name must be 120 characters or less.";
+    }
+
+    const phoneError = validatePhilippinePhone(values.phone);
+    if (phoneError) {
+      nextErrors.phone = phoneError;
+    }
+
+    const emailError = validateEmail(trimmedEmail);
+    if (emailError) {
+      nextErrors.email = emailError;
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setShakeKey((prev) => prev + 1);
+      setError(null);
+
+      if (nextErrors.name) {
+        nameRef.current?.focus();
+      } else if (nextErrors.phone) {
+        phoneRef.current?.focus();
+      } else if (nextErrors.email) {
+        emailRef.current?.focus();
+      }
       return;
     }
 
-    if (!trimmedPhone) {
-      setError("Please enter your phone number.");
-      return;
-    }
-
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setError("Please enter a valid email address.");
+    const normalizedPhone = normalizePhilippinePhone(values.phone);
+    if (!normalizedPhone) {
+      setFieldErrors({
+        phone: "Enter a valid PH mobile number (09XXXXXXXXX or +639XXXXXXXXX).",
+      });
+      setShakeKey((prev) => prev + 1);
+      phoneRef.current?.focus();
       return;
     }
 
@@ -80,11 +138,12 @@ export default function BookingDetailsStep({
       return;
     }
 
+    setFieldErrors({});
     setError(null);
     await onSubmit(
       {
         client_name: trimmedName,
-        client_phone: trimmedPhone,
+        client_phone: normalizedPhone,
         client_email: trimmedEmail,
         notes: values.notes.trim() || null,
       },
@@ -123,67 +182,58 @@ export default function BookingDetailsStep({
         />
       </div>
 
-      <form onSubmit={handleSubmit} className="card p-5 space-y-4">
-        <div className="space-y-1">
-          <label htmlFor="client-name" className="block text-sm font-medium">
-            Full Name
-          </label>
-          <input
-            id="client-name"
-            type="text"
-            autoComplete="name"
-            value={values.name}
-            onChange={(e) => onChange({ ...values, name: e.target.value })}
-            placeholder="Juan Dela Cruz"
-            className="input-field text-base sm:text-sm"
-          />
-        </div>
+      <form onSubmit={handleSubmit} noValidate className="card p-5 space-y-4">
+        <FormInput
+          ref={nameRef}
+          id="client-name"
+          label="Full Name"
+          type="text"
+          autoComplete="name"
+          value={values.name}
+          onChange={(e) => handleFieldChange("name", e.target.value)}
+          placeholder="Juan Dela Cruz"
+          error={fieldErrors.name}
+          shakeKey={shakeKey}
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="client-phone" className="block text-sm font-medium">
-              Phone Number
-            </label>
-            <input
-              id="client-phone"
-              type="tel"
-              autoComplete="tel"
-              value={values.phone}
-              onChange={(e) => onChange({ ...values, phone: e.target.value })}
-              placeholder="+63"
-              className="input-field text-base sm:text-sm"
-            />
-          </div>
+          <FormInput
+            ref={phoneRef}
+            id="client-phone"
+            label="Phone Number"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={values.phone}
+            onChange={(e) => handleFieldChange("phone", e.target.value)}
+            placeholder="0917 123 4567"
+            error={fieldErrors.phone}
+            shakeKey={shakeKey}
+          />
 
-          <div className="space-y-1">
-            <label htmlFor="client-email" className="block text-sm font-medium">
-              Email
-            </label>
-            <input
-              id="client-email"
-              type="email"
-              autoComplete="email"
-              value={values.email}
-              onChange={(e) => onChange({ ...values, email: e.target.value })}
-              placeholder="name@example.com"
-              className="input-field text-base sm:text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <label htmlFor="client-notes" className="block text-sm font-medium">
-            Notes <span className="text-muted font-normal">(optional)</span>
-          </label>
-          <textarea
-            id="client-notes"
-            rows={3}
-            value={values.notes}
-            onChange={(e) => onChange({ ...values, notes: e.target.value })}
-            placeholder="e.g. Low taper fade, student/senior discount..."
-            className="input-field text-base sm:text-sm resize-none"
+          <FormInput
+            ref={emailRef}
+            id="client-email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            value={values.email}
+            onChange={(e) => handleFieldChange("email", e.target.value)}
+            placeholder="name@example.com"
+            error={fieldErrors.email}
+            shakeKey={shakeKey}
           />
         </div>
+
+        <FormTextarea
+          id="client-notes"
+          label="Notes"
+          optional
+          rows={3}
+          value={values.notes}
+          onChange={(e) => handleFieldChange("notes", e.target.value)}
+          placeholder="e.g. Low taper fade, student/senior discount..."
+        />
 
         <TurnstileWidget
           siteKey={TURNSTILE_SITE_KEY}
