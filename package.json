@@ -9,7 +9,7 @@
     "dev:worker": "wrangler dev",
     "build": "vite build",
     "lint": "oxlint",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p worker/tsconfig.json --noEmit",
     "preview": "vite preview",
     "preview:cf": "vite build && wrangler dev",
     "deploy": "vite build && wrangler deploy"
