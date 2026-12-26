@@ -1,5 +1,5 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
+import type { Env } from "../env";
 
 type BookRequestBody = {
   turnstileToken?: string;
@@ -73,56 +73,66 @@ function isValidEmail(raw: string): boolean {
   return labels.every((label) => DOMAIN_LABEL_REGEX.test(label));
 }
 
-function getClientIp(req: VercelRequest): string | undefined {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string") {
-    return forwarded.split(",")[0]?.trim();
-  }
-  const realIp = req.headers["x-real-ip"];
-  return typeof realIp === "string" ? realIp.trim() : undefined;
+function getClientIp(request: Request): string | undefined {
+  const cfIp = request.headers.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
+
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]?.trim();
+
+  const realIp = request.headers.get("x-real-ip");
+  return realIp ? realIp.trim() : undefined;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
+export async function handleBook(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "POST") {
+    return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
-  const host = String(
-    req.headers["x-forwarded-host"] ?? req.headers.host ?? "",
-  ).toLowerCase();
+  const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
+
+  const hostname = new URL(request.url).hostname.toLowerCase();
   const isLocalhost =
-    host === "localhost" ||
-    host.startsWith("localhost:") ||
-    host === "127.0.0.1" ||
-    host.startsWith("127.0.0.1:") ||
-    host === "[::1]" ||
-    host.startsWith("[::1]:");
-  const skipTurnstile =
-    process.env.SKIP_TURNSTILE === "true" && isLocalhost;
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname === "::1";
+  const skipTurnstile = env.SKIP_TURNSTILE === "true" && isLocalhost;
 
   if (!supabaseUrl || !serviceRoleKey || (!skipTurnstile && !turnstileSecret)) {
     console.error("Missing required server environment variables for /api/book");
-    return res.status(500).json({ error: "Booking service is not configured." });
+    return Response.json(
+      { error: "Booking service is not configured." },
+      { status: 500 },
+    );
   }
 
-  const body = (req.body ?? {}) as BookRequestBody;
+  let body: BookRequestBody;
+  try {
+    body = (await request.json()) as BookRequestBody;
+  } catch {
+    return Response.json(
+      { error: "Invalid request payload." },
+      { status: 400 },
+    );
+  }
 
   // 1. Verify Cloudflare Turnstile token (skipped only on localhost when SKIP_TURNSTILE=true)
   if (!skipTurnstile) {
-    if (!body.turnstileToken || typeof body.turnstileToken !== "string") {
-      return res
-        .status(400)
-        .json({ error: "Please complete the verification check and try again." });
+    if (!body?.turnstileToken || typeof body.turnstileToken !== "string") {
+      return Response.json(
+        { error: "Please complete the verification check and try again." },
+        { status: 400 },
+      );
     }
 
     try {
       const formData = new URLSearchParams();
       formData.append("secret", turnstileSecret!);
       formData.append("response", body.turnstileToken);
-      const clientIp = getClientIp(req);
+      const clientIp = getClientIp(request);
       if (clientIp) {
         formData.append("remoteip", clientIp);
       }
@@ -140,37 +150,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       if (!verifyData.success) {
         console.warn("Turnstile verification failed:", verifyData["error-codes"]);
-        return res
-          .status(400)
-          .json({ error: "Verification failed. Please try again." });
+        return Response.json(
+          { error: "Verification failed. Please try again." },
+          { status: 400 },
+        );
       }
     } catch (err) {
       console.error("Turnstile verification error:", err);
-      return res
-        .status(502)
-        .json({ error: "Could not verify request. Please try again." });
+      return Response.json(
+        { error: "Could not verify request. Please try again." },
+        { status: 502 },
+      );
     }
   }
 
   // 2. Validate & normalize client contact details
   const normalizedPhone =
-    typeof body.client_phone === "string"
+    typeof body?.client_phone === "string"
       ? normalizePhilippinePhone(body.client_phone)
       : null;
 
   if (!normalizedPhone) {
-    return res.status(400).json({
-      error: "Enter a valid PH mobile number (09XXXXXXXXX or +639XXXXXXXXX).",
-    });
+    return Response.json(
+      {
+        error: "Enter a valid PH mobile number (09XXXXXXXXX or +639XXXXXXXXX).",
+      },
+      { status: 400 },
+    );
   }
 
   const trimmedEmail =
-    typeof body.client_email === "string" ? body.client_email.trim() : "";
+    typeof body?.client_email === "string" ? body.client_email.trim() : "";
 
   if (!isValidEmail(trimmedEmail)) {
-    return res.status(400).json({
-      error: "Please enter a valid email address.",
-    });
+    return Response.json(
+      { error: "Please enter a valid email address." },
+      { status: 400 },
+    );
   }
 
   // 3. Call hardened create_booking RPC using service_role
@@ -189,12 +205,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   });
 
   if (error) {
-    return res.status(400).json({
-      error:
-        error.message ||
-        "Something went wrong while saving your booking. Please try again.",
-    });
+    return Response.json(
+      {
+        error:
+          error.message ||
+          "Something went wrong while saving your booking. Please try again.",
+      },
+      { status: 400 },
+    );
   }
 
-  return res.status(200).json({ bookingId });
+  return Response.json({ bookingId }, { status: 200 });
 }

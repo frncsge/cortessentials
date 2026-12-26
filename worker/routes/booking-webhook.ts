@@ -1,6 +1,5 @@
-import crypto from "node:crypto";
-import type { VercelRequest, VercelResponse } from "@vercel/node";
-import nodemailer from "nodemailer";
+import { WorkerMailer } from "worker-mailer";
+import type { Env } from "../env";
 
 const MESSENGER_URL = "https://www.facebook.com/joshua.valentos.10";
 
@@ -70,10 +69,11 @@ function formatDate(dateStr: string): string {
 }
 
 function timingSafeEqualStr(a: string, b: string): boolean {
-  const aBuf = Buffer.from(a);
-  const bBuf = Buffer.from(b);
-  if (aBuf.length !== bBuf.length) return false;
-  return crypto.timingSafeEqual(aBuf, bBuf);
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  if (aBytes.byteLength !== bBytes.byteLength) return false;
+  return crypto.subtle.timingSafeEqual(aBytes, bBytes);
 }
 
 function buildServicesTableHtml(
@@ -359,49 +359,83 @@ function hasScheduleOrServicesChanged(
   );
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
+async function sendGmail(
+  credentials: { user: string; appPassword: string },
+  message: {
+    fromName: string;
+    to: string;
+    replyTo: string;
+    subject: string;
+    html: string;
+    text: string;
+  },
+): Promise<void> {
+  await WorkerMailer.send(
+    {
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      credentials: {
+        username: credentials.user,
+        password: credentials.appPassword,
+      },
+      authType: "plain",
+    },
+    {
+      from: { name: message.fromName, email: credentials.user },
+      to: message.to,
+      reply: message.replyTo,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+    },
+  );
+}
+
+export async function handleBookingWebhook(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  const expectedSecret = process.env.BOOKING_WEBHOOK_SECRET;
-  const providedSecret = req.headers["x-webhook-secret"];
-  const secretValue = Array.isArray(providedSecret)
-    ? providedSecret[0]
-    : providedSecret;
+  const expectedSecret = env.BOOKING_WEBHOOK_SECRET;
+  const providedSecret = request.headers.get("x-webhook-secret");
 
   if (
     !expectedSecret ||
-    !secretValue ||
-    !timingSafeEqualStr(secretValue, expectedSecret)
+    !providedSecret ||
+    !timingSafeEqualStr(providedSecret, expectedSecret)
   ) {
-    return res.status(401).json({ error: "Unauthorized" });
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const payload = req.body as SupabaseWebhookPayload;
+  let payload: SupabaseWebhookPayload;
+  try {
+    payload = (await request.json()) as SupabaseWebhookPayload;
+  } catch {
+    return Response.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
 
   if (payload?.table !== "bookings" || !payload?.record) {
-    return res.status(200).json({ ignored: true });
+    return Response.json({ ignored: true }, { status: 200 });
   }
 
-  const gmailUser = process.env.GMAIL_USER;
-  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
-  const barberEmail = process.env.BARBER_EMAIL || gmailUser;
-  const appUrl = (process.env.APP_URL || "").replace(/\/+$/, "");
+  const gmailUser = env.GMAIL_USER;
+  const gmailAppPassword = env.GMAIL_APP_PASSWORD;
+  const barberEmail = env.BARBER_EMAIL || gmailUser;
+  const appUrl = (env.APP_URL || "").replace(/\/+$/, "");
 
   if (!gmailUser || !gmailAppPassword || !barberEmail) {
     console.error("Missing Gmail environment variables");
-    return res.status(500).json({ error: "Email service not configured" });
+    return Response.json(
+      { error: "Email service not configured" },
+      { status: 500 },
+    );
   }
 
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: gmailUser,
-      pass: gmailAppPassword,
-    },
-  });
-
+  const credentials = { user: gmailUser, appPassword: gmailAppPassword };
   const booking = payload.record;
   const oldBooking = payload.old_record ?? null;
 
@@ -409,27 +443,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (payload.type === "INSERT") {
       const barberMail = buildBarberNewBookingEmail(booking, appUrl);
 
-      await transporter.sendMail({
-        from: `"CORTEssentials Bookings" <${gmailUser}>`,
+      await sendGmail(credentials, {
+        fromName: "CORTEssentials Bookings",
         to: barberEmail,
         replyTo: booking.client_email,
         ...barberMail,
       });
 
-      return res.status(200).json({ sent: true, event: "INSERT" });
+      return Response.json({ sent: true, event: "INSERT" }, { status: 200 });
     }
 
     if (payload.type === "UPDATE" && oldBooking) {
       // 1. Booking was cancelled
       if (oldBooking.status !== "cancelled" && booking.status === "cancelled") {
         const cancelMail = buildClientCancelledEmail(booking, appUrl);
-        await transporter.sendMail({
-          from: `"CORTEssentials" <${gmailUser}>`,
+        await sendGmail(credentials, {
+          fromName: "CORTEssentials",
           to: booking.client_email,
           replyTo: barberEmail,
           ...cancelMail,
         });
-        return res.status(200).json({ sent: true, event: "CANCELLED" });
+        return Response.json(
+          { sent: true, event: "CANCELLED" },
+          { status: 200 },
+        );
       }
 
       // 2. Confirmed booking was rescheduled or services changed (ignores notes-only edits & completed)
@@ -438,19 +475,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         hasScheduleOrServicesChanged(oldBooking, booking)
       ) {
         const rescheduleMail = buildClientRescheduledEmail(booking, oldBooking);
-        await transporter.sendMail({
-          from: `"CORTEssentials" <${gmailUser}>`,
+        await sendGmail(credentials, {
+          fromName: "CORTEssentials",
           to: booking.client_email,
           replyTo: barberEmail,
           ...rescheduleMail,
         });
-        return res.status(200).json({ sent: true, event: "RESCHEDULED" });
+        return Response.json(
+          { sent: true, event: "RESCHEDULED" },
+          { status: 200 },
+        );
       }
     }
 
-    return res.status(200).json({ ignored: true });
+    return Response.json({ ignored: true }, { status: 200 });
   } catch (err) {
     console.error("Failed to send booking email:", err);
-    return res.status(500).json({ error: "Failed to send email" });
+    return Response.json(
+      { error: "Failed to send email" },
+      { status: 500 },
+    );
   }
 }
