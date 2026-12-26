@@ -20,5 +20,17 @@ export function useCalendar() {
     );
   };
 
-  return { currentMonth, selectedDate, handleMonthChange, setSelectedDate };
+  const jumpToDate = (dateStr: string) => {
+    const [y, m] = dateStr.split("-").map(Number);
+    setCurrentMonth(new Date(y, m - 1, 1));
+    setSelectedDate(dateStr);
+  };
+
+  return {
+    currentMonth,
+    selectedDate,
+    handleMonthChange,
+    setSelectedDate,
+    jumpToDate,
+  };
 }

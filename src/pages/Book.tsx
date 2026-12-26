@@ -10,6 +10,7 @@ import { getMonthRange, toDateString } from "../utils/date";
 import {
   formatDuration,
   generateAvailableSlots,
+  timeToMinutes,
   type BusyRange,
 } from "../utils/time";
 import BookingServiceStep from "../components/BookingServiceStep";
@@ -27,6 +28,53 @@ const STEPS = [
   { num: 3, label: "Details" },
 ] as const;
 
+const AUTO_JUMP_HORIZON_DAYS = 90;
+
+function findFirstOpenDate(
+  weeklyHours: WeeklyHour[],
+  upcomingOverrides: DateOverride[],
+): string | null {
+  const overrideMap = new Map(
+    upcomingOverrides.map((o) => [o.override_date, o]),
+  );
+  const weeklyMap = new Map(weeklyHours.map((w) => [w.day_of_week, w]));
+
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  for (let offset = 0; offset <= AUTO_JUMP_HORIZON_DAYS; offset++) {
+    const candidate = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + offset,
+    );
+    const candidateStr = toDateString(candidate);
+    const override = overrideMap.get(candidateStr);
+    const weekly = weeklyMap.get(candidate.getDay());
+
+    const isDayClosed = override
+      ? override.is_closed
+      : weekly
+        ? !weekly.is_open
+        : true;
+
+    if (isDayClosed) continue;
+
+    if (offset === 0) {
+      const closeTime = override
+        ? override.end_time
+        : (weekly?.end_time ?? null);
+      if (!closeTime || nowMinutes >= timeToMinutes(closeTime)) {
+        continue;
+      }
+    }
+
+    return candidateStr;
+  }
+
+  return null;
+}
+
 export default function Book() {
   const queryClient = useQueryClient();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -34,8 +82,13 @@ export default function Book() {
   const [loadingServices, setLoadingServices] = useState(true);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
-  const { currentMonth, selectedDate, handleMonthChange, setSelectedDate } =
-    useCalendar();
+  const {
+    currentMonth,
+    selectedDate,
+    handleMonthChange,
+    setSelectedDate,
+    jumpToDate,
+  } = useCalendar();
   const [weeklyHours, setWeeklyHours] = useState<WeeklyHour[]>([]);
   const [dateOverrides, setDateOverrides] = useState<DateOverride[]>([]);
   const [busyRanges, setBusyRanges] = useState<BusyRange[]>([]);
@@ -64,13 +117,23 @@ export default function Book() {
     });
   };
 
-  // Fetch active services & weekly hours on mount
+  // Fetch active services, weekly hours & upcoming overrides on mount, then auto-jump to first open date
   useEffect(() => {
     const fetchInitialData = async () => {
       setLoadingServices(true);
       setLoadingSchedule(true);
 
-      const [servicesRes, weeklyRes] = await Promise.all([
+      const now = new Date();
+      const todayStr = toDateString(now);
+      const horizonStr = toDateString(
+        new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + AUTO_JUMP_HORIZON_DAYS,
+        ),
+      );
+
+      const [servicesRes, weeklyRes, upcomingOverridesRes] = await Promise.all([
         supabase
           .from("services")
           .select("*")
@@ -81,13 +144,31 @@ export default function Book() {
           .from("weekly_hours")
           .select("*")
           .order("day_of_week", { ascending: true }),
+        supabase
+          .from("date_overrides")
+          .select("*")
+          .gte("override_date", todayStr)
+          .lte("override_date", horizonStr),
       ]);
 
       if (!servicesRes.error && servicesRes.data) {
         setServices(servicesRes.data);
       }
-      if (!weeklyRes.error && weeklyRes.data) {
-        setWeeklyHours(weeklyRes.data);
+
+      const loadedWeekly =
+        !weeklyRes.error && weeklyRes.data ? weeklyRes.data : [];
+      if (loadedWeekly.length > 0) {
+        setWeeklyHours(loadedWeekly);
+      }
+
+      const upcomingOverrides =
+        !upcomingOverridesRes.error && upcomingOverridesRes.data
+          ? upcomingOverridesRes.data
+          : [];
+
+      const firstOpenDate = findFirstOpenDate(loadedWeekly, upcomingOverrides);
+      if (firstOpenDate) {
+        jumpToDate(firstOpenDate);
       }
 
       setLoadingServices(false);
@@ -95,6 +176,7 @@ export default function Book() {
     };
 
     fetchInitialData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Fetch date overrides for the visible month
