@@ -126,7 +126,7 @@ export function FormInput({
       )}
 
       {error ? (
-        <p id={errorId} className="text-xs text-red-600">
+        <p id={errorId} className="text-xs text-danger">
           {error}
         </p>
       ) : hint ? (
@@ -195,7 +195,7 @@ export function FormTextarea({
       />
 
       {error ? (
-        <p id={errorId} className="text-xs text-red-600">
+        <p id={errorId} className="text-xs text-danger">
           {error}
         </p>
       ) : hint ? (

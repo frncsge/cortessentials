@@ -41,17 +41,19 @@ export default function Calendar({
   });
 
   return (
-    <div className="card p-4 max-w-sm">
+    <div className="card p-5 sm:p-6 w-full border-border-default">
       {/* calendar's header */}
       <div className="flex items-center mb-4 gap-2 justify-between">
-        <h2 className="font-display text-subheading">{monthLabel}</h2>
+        <h2 className="font-display text-subheading tracking-tight text-dark">
+          {monthLabel}
+        </h2>
 
         <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label="Previous month"
             disabled={isPrevMonthDisabled}
-            className="p-2 rounded-lg hover:bg-neutral-100 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition"
+            className="p-2 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
             onClick={() => onMonthChange(new Date(year, month - 1, 1))}
           >
             <LuChevronLeft size={18} />
@@ -59,7 +61,7 @@ export default function Calendar({
           <button
             type="button"
             aria-label="Next month"
-            className="p-2 rounded-lg hover:bg-neutral-100 cursor-pointer transition"
+            className="p-2 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
             onClick={() => onMonthChange(new Date(year, month + 1, 1))}
           >
             <LuChevronRight size={18} />
@@ -68,7 +70,7 @@ export default function Calendar({
       </div>
 
       {/* calendar's weekday labels */}
-      <div className="grid grid-cols-7 text-center text-sm font-medium text-muted">
+      <div className="grid grid-cols-7 text-center text-xs font-medium text-muted mb-2">
         {WEEKDAYS.map((day) => (
           <div key={day}>{day}</div>
         ))}
@@ -95,18 +97,17 @@ export default function Calendar({
                 type="button"
                 disabled={isDisabled}
                 onClick={() => onSelectDate(dateStr)}
-                className={`relative aspect-square rounded-lg flex 
-                    flex-col items-center justify-center ${
-                      isDisabled
-                        ? "text-neutral-300 cursor-not-allowed"
-                        : isSelected
-                          ? "bg-dark text-light font-medium cursor-pointer"
-                          : isToday
-                            ? `border border-dark font-medium cursor-pointer ${isMuted ? "text-neutral-400" : ""}`
-                            : isMuted
-                              ? "text-neutral-400 hover:bg-neutral-100 cursor-pointer"
-                              : "hover:bg-neutral-100 cursor-pointer"
-                    }`}
+                className={`relative aspect-square rounded-lg flex flex-col items-center justify-center text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-1 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                  isDisabled
+                    ? "text-muted/40 cursor-not-allowed"
+                    : isSelected
+                      ? "bg-dark text-light font-medium cursor-pointer active:scale-[0.95]"
+                      : isToday
+                        ? `border border-dark font-medium cursor-pointer active:scale-[0.95] ${isMuted ? "text-muted" : "text-dark"}`
+                        : isMuted
+                          ? "text-muted hover:bg-hover-subtle cursor-pointer active:scale-[0.95]"
+                          : "text-dark hover:bg-hover-subtle cursor-pointer active:scale-[0.95]"
+                }`}
               >
                 <span>{day}</span>
                 <span

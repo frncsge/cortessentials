@@ -45,7 +45,7 @@ export default function BookingDateTimeStep({
         onBack={onBack}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-5 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] gap-5 items-start">
         <Calendar
           currentMonth={currentMonth}
           selectedDate={selectedDate}

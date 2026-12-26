@@ -11,7 +11,7 @@ function Services() {
           "Straightforward pricing with no surprises. Choose a service to get started."
         }
       />
-      <div className="px-page grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-page">
+      <div className="max-w-7xl mx-auto px-page grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
         {services.map((service) => (
           <ServicesCard
             key={service.id}

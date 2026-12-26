@@ -37,7 +37,7 @@ export default function Modal({
   return createPortal(
     // black overlay
     <div
-      className="fixed inset-0 bg-black/30 z-60 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-dark/30 z-60 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -48,7 +48,7 @@ export default function Modal({
           <h2 className="text-subheading font-display">{title}</h2>
           <button
             type="button"
-            className="p-2 -mr-2 rounded-lg text-muted hover:text-dark hover:bg-neutral-100 cursor-pointer"
+            className="p-2 -mr-2 rounded-lg text-muted hover:text-dark hover:bg-hover-subtle cursor-pointer"
             onClick={onClose}
           >
             <LuX size={18} />

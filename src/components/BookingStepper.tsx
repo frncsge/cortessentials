@@ -59,7 +59,7 @@ export default function BookingStepper({
                 >
                   <span
                     className={`text-xs tabular-nums ${
-                      current ? "text-dark/55 font-medium" : "text-muted/80"
+                      current ? "text-dark/60 font-medium" : "text-muted"
                     }`}
                   >
                     {stepNumber}

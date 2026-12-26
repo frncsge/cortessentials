@@ -186,7 +186,7 @@ export default function DateOverrideCard({
             ))}
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
 
           <div className="flex justify-end gap-2">
             <button
@@ -196,7 +196,7 @@ export default function DateOverrideCard({
                 setIsEditing(false);
               }}
               disabled={saving}
-              className="btn-outline text-sm hover:bg-red-50! hover:text-red-600! hover:border-red-200!"
+              className="btn-outline text-sm hover:bg-danger-subtle! hover:text-danger! hover:border-danger-border!"
             >
               Cancel
             </button>

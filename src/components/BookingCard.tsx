@@ -51,21 +51,21 @@ export default function BookingCard({
           <button
             type="button"
             onClick={() => onEdit(booking)}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-black/15 hover:bg-neutral-100 cursor-pointer transition"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border-strong hover:bg-hover-subtle cursor-pointer transition"
           >
             Edit
           </button>
           <button
             type="button"
             onClick={() => onUpdateStatus(booking.id, "cancelled")}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-black/15 hover:bg-red-50 hover:text-red-600 hover:border-red-200 cursor-pointer transition"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border-strong hover:bg-danger-subtle hover:text-danger hover:border-danger-border cursor-pointer transition"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => onUpdateStatus(booking.id, "completed")}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-dark text-light hover:bg-neutral-800 cursor-pointer transition"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-dark text-light hover:bg-dark-hover cursor-pointer transition"
           >
             Complete
           </button>

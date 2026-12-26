@@ -163,7 +163,7 @@ export default function ServiceForm({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="btn-outline text-sm hover:bg-red-50! hover:text-red-600! hover:border-red-200!"
+          className="btn-outline text-sm hover:bg-danger-subtle! hover:text-danger! hover:border-danger-border!"
         >
           Cancel
         </button>

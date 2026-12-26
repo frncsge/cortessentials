@@ -143,7 +143,7 @@ export default function BlockedTimesCard({
             className="input-field text-sm py-2 resize-none"
           />
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
 
           <div className="flex justify-end gap-2">
             <button
@@ -153,7 +153,7 @@ export default function BlockedTimesCard({
                 setIsAdding(false);
               }}
               disabled={saving}
-              className="btn-outline text-sm hover:bg-red-50! hover:text-red-600! hover:border-red-200!"
+              className="btn-outline text-sm hover:bg-danger-subtle! hover:text-danger! hover:border-danger-border!"
             >
               Cancel
             </button>
@@ -170,7 +170,7 @@ export default function BlockedTimesCard({
 
       {loading ? (
         <div
-          className="divide-y divide-black/5"
+          className="divide-y divide-border-subtle"
           role="status"
           aria-label="Loading blocked times"
         >
@@ -196,7 +196,7 @@ export default function BlockedTimesCard({
           </p>
         )
       ) : (
-        <div className="divide-y divide-black/5">
+        <div className="divide-y divide-border-subtle">
           {blockedTimes.map((block) => (
             <div
               key={block.id}
@@ -216,7 +216,7 @@ export default function BlockedTimesCard({
                 aria-label="Delete blocked time"
                 disabled={deletingId === block.id}
                 onClick={() => handleDelete(block.id)}
-                className="p-2 rounded-lg text-muted hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer transition"
+                className="p-2 rounded-lg text-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-50 cursor-pointer transition"
               >
                 <LuTrash2 size={16} />
               </button>

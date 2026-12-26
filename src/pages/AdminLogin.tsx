@@ -86,15 +86,15 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-svh bg-neutral-50 bg-[radial-gradient(#d4d4d8_1px,transparent_1px)] [background-size:20px_20px] flex justify-center items-center">
+    <div className="min-h-svh bg-canvas bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] [background-size:20px_20px] flex justify-center items-center">
       <form
         onSubmit={handleSubmit}
         noValidate
         className="card p-7 flex flex-col gap-5 w-full max-w-sm mx-4"
       >
         <div className="flex flex-col gap-1.5 mb-4">
-          <span className="text-xs uppercase tracking-widest text-muted">
-            Barber Portal
+          <span className="text-xs font-medium text-muted">
+            Barber portal
           </span>
           <h1 className="text-subheading font-display leading-tight">
             CORTEssentials
@@ -152,7 +152,7 @@ export default function AdminLogin() {
           {loading ? "Loading..." : "Login"}
         </button>
         {error && (
-          <p className="text-red-600 text-sm text-center italic">{error}</p>
+          <p className="text-danger text-sm text-center italic">{error}</p>
         )}
       </form>
     </div>

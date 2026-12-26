@@ -44,7 +44,7 @@ export default function AdminLayout() {
           isAnimating ? "transition-transform duration-300" : ""
         } ${openMenu ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
-        <span className="font-display text-subheading font-bold mb-8 cursor-default">
+        <span className="font-display text-subheading tracking-tight text-dark mb-8 cursor-default">
           CORTEssentials
         </span>
 
@@ -82,10 +82,10 @@ export default function AdminLayout() {
         <button
           onClick={() => toggleMenu(true)}
           aria-label="Open menu"
-          className="p-3 -m-3 cursor-pointer flex items-center gap-1 hover:bg-neutral-100"
+          className="p-3 -m-3 cursor-pointer flex items-center gap-1 hover:bg-hover-subtle"
         >
           <FiSidebar size={20} />
-          <span className="text-subheading font-bold font-display">
+          <span className="text-subheading tracking-tight font-display text-dark">
             CORTEssentials
           </span>
         </button>
@@ -93,12 +93,12 @@ export default function AdminLayout() {
 
       {openMenu && (
         <div
-          className="fixed inset-0 bg-black/30 z-40 md:hidden"
+          className="fixed inset-0 bg-dark/30 z-40 md:hidden"
           onClick={() => toggleMenu(false)}
         />
       )}
 
-      <main className="flex-1 bg-neutral-50 p-6 md:p-10">
+      <main className="flex-1 bg-canvas p-6 md:p-10">
         <div className="max-w-7xl">
           <Outlet />
         </div>

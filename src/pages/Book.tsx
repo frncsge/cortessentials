@@ -424,7 +424,7 @@ export default function Book() {
 
   return (
     <div
-      className={`min-h-svh bg-surface-subtle ${
+      className={`min-h-svh bg-canvas ${
         step === 1 || step === 2 ? "pb-28 lg:pb-12" : "pb-12"
       }`}
     >
@@ -433,7 +433,7 @@ export default function Book() {
         <div className="max-w-7xl mx-auto px-page h-16 flex items-center justify-between gap-4">
           <Link
             to="/"
-            className="font-display text-subheading font-bold text-dark shrink-0"
+            className="font-display text-subheading tracking-tight text-dark shrink-0"
           >
             CORTEssentials
           </Link>

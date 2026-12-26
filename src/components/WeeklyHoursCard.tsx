@@ -80,11 +80,11 @@ export default function WeeklyHoursCard({
         </p>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       {loading ? (
         <div
-          className="divide-y divide-black/5"
+          className="divide-y divide-border-subtle"
           role="status"
           aria-label="Loading weekly hours"
         >
@@ -101,7 +101,7 @@ export default function WeeklyHoursCard({
           ))}
         </div>
       ) : (
-        <div className="divide-y divide-black/5">
+        <div className="divide-y divide-border-subtle">
           {isEditing
             ? draft.map((day) => (
                 <div
@@ -181,7 +181,7 @@ export default function WeeklyHoursCard({
             type="button"
             onClick={handleCancel}
             disabled={saving}
-            className="btn-outline text-sm hover:bg-red-50! hover:text-red-600! hover:border-red-200!"
+            className="btn-outline text-sm hover:bg-danger-subtle! hover:text-danger! hover:border-danger-border!"
           >
             Cancel
           </button>

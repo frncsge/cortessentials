@@ -287,7 +287,7 @@ export default function EditBookingForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-4">
       {/* Read-only Client Context */}
-      <div className="rounded-lg bg-neutral-50 border border-black/5 px-3.5 py-2.5">
+      <div className="rounded-lg bg-surface-subtle border border-border-subtle px-3.5 py-2.5">
         <p className="text-sm font-medium">{booking.client_name}</p>
         <p className="text-xs text-muted">
           {booking.client_phone} · {booking.client_email}
@@ -336,7 +336,7 @@ export default function EditBookingForm({
 
       {/* Soft Schedule & Conflict Warnings */}
       {warnings.length > 0 && (
-        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 space-y-1">
+        <div className="rounded-lg bg-warning-subtle border border-warning-border px-3.5 py-2.5 text-xs text-warning space-y-1">
           <p className="font-medium flex items-center gap-1.5">
             <LuTriangleAlert size={14} className="shrink-0" />
             Heads up
@@ -369,8 +369,8 @@ export default function EditBookingForm({
                 aria-pressed={checked}
                 className={`w-full text-left px-3 py-2 rounded-lg border text-sm flex items-center justify-between gap-2 cursor-pointer transition ${
                   checked
-                    ? "border-dark bg-neutral-50"
-                    : "border-black/15 bg-white hover:bg-neutral-50"
+                    ? "border-dark bg-surface-subtle"
+                    : "border-border-strong bg-light hover:bg-hover-subtle"
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -378,7 +378,7 @@ export default function EditBookingForm({
                     className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                       checked
                         ? "bg-dark text-light border-dark"
-                        : "border-black/25 bg-white"
+                        : "border-border-hover bg-light"
                     }`}
                   >
                     {checked && <LuCheck size={11} />}
@@ -405,9 +405,9 @@ export default function EditBookingForm({
         placeholder="Add a note for this booking..."
       />
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
-      <div className="sticky bottom-0 bg-white pt-4 flex justify-end gap-2">
+      <div className="sticky bottom-0 bg-light pt-4 flex justify-end gap-2">
         <button
           type="button"
           onClick={onCancel}
