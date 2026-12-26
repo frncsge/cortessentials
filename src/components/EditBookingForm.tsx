@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import { LuCheck, LuTriangleAlert } from "react-icons/lu";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LuCalendar, LuCheck, LuTriangleAlert } from "react-icons/lu";
+import { useDismiss } from "../hooks/useDismiss";
 import { supabase } from "../lib/supabase";
 import type { BookedService, Booking } from "../types/bookingType";
 import type { Service } from "../types/serviceType";
+import { formatShortDisplayDate, getMonthStart } from "../utils/date";
 import {
   addMinutesToTime,
   formatDuration,
   formatTime,
   timeToMinutes,
 } from "../utils/time";
-import { FormInput, FormTextarea } from "./FormField";
+import Calendar from "./Calendar";
+import { FormTextarea } from "./FormField";
+import { ModalBody, ModalFooter } from "./Modal";
+import PopoverPanel from "./PopoverPanel";
 
 type EditBookingField = "date" | "time";
 type FieldErrors = Partial<Record<EditBookingField, string>>;
@@ -43,6 +48,14 @@ type DaySchedule = {
   closeTime: string | null;
 };
 
+function serializeServices(list: BookedService[]): string {
+  return JSON.stringify(
+    [...list]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((s) => ({ id: s.id, price: s.price, duration: s.duration })),
+  );
+}
+
 export default function EditBookingForm({
   booking,
   services,
@@ -50,6 +63,10 @@ export default function EditBookingForm({
   onCancel,
 }: EditBookingFormProps) {
   const [bookingDate, setBookingDate] = useState(booking.booking_date);
+  const [datePickerMonth, setDatePickerMonth] = useState(() =>
+    getMonthStart(booking.booking_date),
+  );
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [startTime, setStartTime] = useState(booking.start_time.slice(0, 5));
   const [selectedServices, setSelectedServices] = useState<BookedService[]>(
     booking.services,
@@ -61,10 +78,10 @@ export default function EditBookingForm({
   const [daySchedule, setDaySchedule] = useState<DaySchedule | null>(null);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [shakeKey, setShakeKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const dateRef = useRef<HTMLInputElement>(null);
+  const datePickerRef = useRef<HTMLDivElement>(null);
+  const dateButtonRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
 
   const clearFieldError = (field: EditBookingField) => {
@@ -76,6 +93,18 @@ export default function EditBookingForm({
       });
     }
   };
+
+  const handleDismissDatePicker = useCallback(() => {
+    setIsDatePickerOpen(false);
+  }, []);
+
+  useDismiss({
+    isOpen: isDatePickerOpen,
+    containerRef: datePickerRef,
+    onDismiss: handleDismissDatePicker,
+    returnFocusRef: dateButtonRef,
+    captureEscape: true,
+  });
 
   // Merge active catalog services with any already-booked service (in case one was hidden/deleted)
   const selectableServices: BookedService[] = [
@@ -99,6 +128,15 @@ export default function EditBookingForm({
     startTime && totalDuration > 0
       ? addMinutesToTime(startTime, totalDuration)
       : "";
+  const hasValidEndTime =
+    Boolean(startTime && endTime) &&
+    timeToMinutes(startTime) + totalDuration < 24 * 60;
+
+  const isDirty =
+    bookingDate !== booking.booking_date ||
+    startTime !== booking.start_time.slice(0, 5) ||
+    (notes.trim() || null) !== (booking.notes?.trim() || null) ||
+    serializeServices(selectedServices) !== serializeServices(booking.services);
 
   // Fetch other confirmed bookings, blocked times, and shop hours on the chosen date
   useEffect(() => {
@@ -220,6 +258,14 @@ export default function EditBookingForm({
     }
   }
 
+  const handleToggleDatePicker = () => {
+    const next = !isDatePickerOpen;
+    setIsDatePickerOpen(next);
+    if (next && bookingDate) {
+      setDatePickerMonth(getMonthStart(bookingDate));
+    }
+  };
+
   const handleToggleService = (item: BookedService) => {
     setSelectedServices((prev) =>
       prev.some((s) => s.id === item.id)
@@ -253,12 +299,9 @@ export default function EditBookingForm({
     if (Object.keys(nextErrors).length > 0 || serviceError) {
       setFieldErrors(nextErrors);
       setError(serviceError);
-      if (Object.keys(nextErrors).length > 0) {
-        setShakeKey((prev) => prev + 1);
-      }
 
       if (nextErrors.date) {
-        dateRef.current?.focus();
+        dateButtonRef.current?.focus();
       } else if (nextErrors.time) {
         timeRef.current?.focus();
       }
@@ -285,141 +328,217 @@ export default function EditBookingForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-4">
-      {/* Read-only Client Context */}
-      <div className="rounded-lg bg-surface-subtle border border-border-subtle px-3.5 py-2.5">
-        <p className="text-sm font-medium">{booking.client_name}</p>
-        <p className="text-xs text-muted">
-          {booking.client_phone} · {booking.client_email}
-        </p>
-      </div>
-
-      {/* Date & Time */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <FormInput
-          ref={dateRef}
-          id="edit-booking-date"
-          label="Date"
-          type="date"
-          value={bookingDate}
-          onChange={(e) => {
-            setBookingDate(e.target.value);
-            clearFieldError("date");
-          }}
-          error={fieldErrors.date}
-          shakeKey={shakeKey}
-          className="block min-w-0 max-w-full appearance-none"
-        />
-
-        <FormInput
-          ref={timeRef}
-          id="edit-booking-time"
-          label="Start Time"
-          type="time"
-          value={startTime}
-          onChange={(e) => {
-            setStartTime(e.target.value);
-            clearFieldError("time");
-          }}
-          error={fieldErrors.time}
-          shakeKey={shakeKey}
-          className="block min-w-0 max-w-full appearance-none"
-        />
-      </div>
-
-      {startTime && endTime && (
-        <p className="text-xs text-muted -mt-2">
-          Slot: {formatTime(startTime)} – {formatTime(endTime)} (
-          {formatDuration(totalDuration)})
-        </p>
-      )}
-
-      {/* Soft Schedule & Conflict Warnings */}
-      {warnings.length > 0 && (
-        <div className="rounded-lg bg-warning-subtle border border-warning-border px-3.5 py-2.5 text-xs text-warning space-y-1">
-          <p className="font-medium flex items-center gap-1.5">
-            <LuTriangleAlert size={14} className="shrink-0" />
-            Heads up
-          </p>
-          <ul className="list-disc list-inside space-y-0.5">
-            {warnings.map((warning, idx) => (
-              <li key={idx}>{warning}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Services Multi-Select */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Services</span>
-          <span className="text-xs text-muted tabular-nums">
-            {formatDuration(totalDuration)} · ₱{totalPrice}
-          </span>
-        </div>
-
-        <div className="space-y-1.5">
-          {selectableServices.map((item) => {
-            const checked = selectedServices.some((s) => s.id === item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleToggleService(item)}
-                aria-pressed={checked}
-                className={`w-full text-left px-3 py-2 rounded-lg border text-sm flex items-center justify-between gap-2 cursor-pointer transition ${
-                  checked
-                    ? "border-dark bg-surface-subtle"
-                    : "border-border-strong bg-light hover:bg-hover-subtle"
-                }`}
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="flex flex-col min-h-0 flex-1"
+    >
+      <ModalBody className="space-y-5">
+        {/* Date & Time */}
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Custom Calendar Date Picker */}
+            <div ref={datePickerRef} className="relative space-y-1 min-w-0">
+              <label
+                htmlFor="edit-booking-date"
+                className="block text-sm font-medium"
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                      checked
-                        ? "bg-dark text-light border-dark"
-                        : "border-border-hover bg-light"
-                    }`}
-                  >
-                    {checked && <LuCheck size={11} />}
-                  </span>
-                  <span className="truncate font-medium">{item.name}</span>
+                Date
+              </label>
+
+              <button
+                ref={dateButtonRef}
+                id="edit-booking-date"
+                type="button"
+                onClick={handleToggleDatePicker}
+                aria-expanded={isDatePickerOpen}
+                aria-haspopup="dialog"
+                aria-invalid={Boolean(fieldErrors.date)}
+                className={`input-field flex items-center justify-between gap-2 text-left text-base sm:text-sm cursor-pointer ${
+                  isDatePickerOpen ? "border-dark ring-2 ring-dark/10" : ""
+                } ${fieldErrors.date ? "input-field-error" : ""}`}
+              >
+                <span className="truncate tabular-nums">
+                  {bookingDate
+                    ? formatShortDisplayDate(bookingDate)
+                    : "Select date"}
                 </span>
-                <span className="text-xs text-muted shrink-0 tabular-nums">
-                  {formatDuration(item.duration)} · ₱{item.price}
-                </span>
+                <LuCalendar
+                  size={15}
+                  aria-hidden="true"
+                  className="text-muted shrink-0"
+                />
               </button>
-            );
-          })}
+
+              {fieldErrors.date && (
+                <p className="text-xs text-danger">{fieldErrors.date}</p>
+              )}
+
+              {isDatePickerOpen && (
+                <PopoverPanel ariaLabel="Choose booking date" align="left">
+                  <Calendar
+                    embedded
+                    currentMonth={datePickerMonth}
+                    selectedDate={bookingDate}
+                    onMonthChange={setDatePickerMonth}
+                    onSelectDate={(date) => {
+                      setBookingDate(date);
+                      clearFieldError("date");
+                      setIsDatePickerOpen(false);
+                    }}
+                  />
+                </PopoverPanel>
+              )}
+            </div>
+
+            {/* Start Time + live computed end time */}
+            <div className="space-y-1 min-w-0">
+              <label
+                htmlFor="edit-booking-time"
+                className="block text-sm font-medium"
+              >
+                Time
+              </label>
+
+              <div className="flex items-center gap-2">
+                <input
+                  ref={timeRef}
+                  id="edit-booking-time"
+                  type="time"
+                  value={startTime}
+                  aria-invalid={Boolean(fieldErrors.time)}
+                  onChange={(e) => {
+                    setStartTime(e.target.value);
+                    clearFieldError("time");
+                  }}
+                  className={`input-field px-3! flex-1 min-w-0 text-base sm:text-sm appearance-none ${
+                    fieldErrors.time ? "input-field-error" : ""
+                  }`}
+                />
+                {hasValidEndTime && (
+                  <span className="text-sm text-muted tabular-nums whitespace-nowrap shrink-0">
+                    – {formatTime(endTime)}
+                  </span>
+                )}
+              </div>
+
+              {fieldErrors.time && (
+                <p className="text-xs text-danger">{fieldErrors.time}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Soft Schedule & Conflict Warnings */}
+          {warnings.length > 0 && (
+            <div className="rounded-lg bg-warning-subtle border border-warning-border px-3.5 py-2.5 text-xs text-warning space-y-1">
+              <p className="font-medium flex items-center gap-1.5">
+                <LuTriangleAlert size={14} className="shrink-0" />
+                Heads up
+              </p>
+              <ul className="list-disc list-inside space-y-0.5">
+                {warnings.map((warning, idx) => (
+                  <li key={idx}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-      </div>
 
-      {/* Notes */}
-      <FormTextarea
-        id="edit-booking-notes"
-        label="Notes"
-        optional
-        rows={2}
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        placeholder="Add a note for this booking..."
-      />
+        {/* Services Grouped Multi-Select */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-dark">Services</span>
+            <span className="text-xs text-muted tabular-nums">
+              {selectedServices.length} selected
+            </span>
+          </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+          <div className="rounded-xl border border-border-default divide-y divide-border-subtle overflow-hidden bg-light">
+            {selectableServices.map((item) => {
+              const checked = selectedServices.some((s) => s.id === item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleToggleService(item)}
+                  aria-pressed={checked}
+                  className={`w-full text-left px-3.5 py-2.5 text-sm flex items-center justify-between gap-3 cursor-pointer transition ${
+                    checked
+                      ? "bg-surface-subtle"
+                      : "bg-light hover:bg-hover-subtle"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${
+                        checked
+                          ? "bg-dark text-light border-dark"
+                          : "border-border-hover bg-light"
+                      }`}
+                    >
+                      {checked && <LuCheck size={11} />}
+                    </span>
+                    <span
+                      className={`truncate ${
+                        checked
+                          ? "font-medium text-dark"
+                          : "text-secondary"
+                      }`}
+                    >
+                      {item.name}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted shrink-0 tabular-nums">
+                    {formatDuration(item.duration)} · ₱{item.price}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-      <div className="sticky bottom-0 bg-light pt-4 flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-          className="btn-outline text-sm"
-        >
-          Cancel
-        </button>
-        <button type="submit" disabled={saving} className="btn-primary text-sm">
-          {saving ? "Saving..." : "Save Changes"}
-        </button>
-      </div>
+        {/* Notes */}
+        <FormTextarea
+          id="edit-booking-notes"
+          label="Notes"
+          optional
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Add a note for this booking..."
+        />
+
+        {error && <p className="text-sm text-danger">{error}</p>}
+      </ModalBody>
+
+      <ModalFooter>
+        <div className="min-w-0">
+          <p className="text-base font-semibold tracking-tight text-dark tabular-nums leading-tight">
+            ₱{totalPrice}
+          </p>
+          <p className="text-xs text-muted tabular-nums">
+            {totalDuration > 0 ? formatDuration(totalDuration) : "No services"}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={saving}
+            className="btn-outline text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving || !isDirty}
+            className="btn-primary text-sm"
+          >
+            {saving ? "Saving..." : "Save"}
+          </button>
+        </div>
+      </ModalFooter>
     </form>
   );
 }

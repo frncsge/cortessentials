@@ -39,9 +39,7 @@ export default function BookingSummary({
     >
       {/* Header */}
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-subheading tracking-tight text-dark">
-          Booking Summary
-        </h2>
+        <h2 className="ui-subheading">Booking Summary</h2>
         {selectedServices.length > 0 && (
           <span className="text-xs font-medium text-muted tabular-nums">
             {selectedServices.length}{" "}

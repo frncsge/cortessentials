@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useMatch } from "react-router";
 import type { IconType } from "react-icons";
 import { LuCalendarCheck, LuClock, LuScissors, LuLogOut } from "react-icons/lu";
 import { supabase } from "../lib/supabase";
@@ -21,6 +21,7 @@ const adminLinks: AdminNavItem[] = [
 ];
 
 export default function AdminLayout() {
+  const isBookingsPage = Boolean(useMatch({ path: "/admin", end: true }));
   const [openMenu, setOpenMenu] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
@@ -36,7 +37,11 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="min-h-svh flex flex-col md:flex-row">
+    <div
+      className={`min-h-svh flex flex-col md:flex-row ${
+        isBookingsPage ? "lg:h-svh lg:overflow-hidden" : ""
+      }`}
+    >
       <TopLoadingBar />
       <aside
         onTransitionEnd={() => setIsAnimating(false)}
@@ -78,16 +83,15 @@ export default function AdminLayout() {
         </button>
       </aside>
 
-      <header className="md:hidden h-16 sticky top-0 z-30 border-b surface px-page flex items-center">
+      <header className="md:hidden h-14 sticky top-0 z-30 border-b surface px-6 flex items-center">
         <button
+          type="button"
           onClick={() => toggleMenu(true)}
           aria-label="Open menu"
-          className="p-3 -m-3 cursor-pointer flex items-center gap-1 hover:bg-hover-subtle"
+          aria-expanded={openMenu}
+          className="p-2.5 -ml-2.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <FiSidebar size={20} />
-          <span className="text-subheading tracking-tight font-display text-dark">
-            CORTEssentials
-          </span>
         </button>
       </header>
 
@@ -98,8 +102,18 @@ export default function AdminLayout() {
         />
       )}
 
-      <main className="flex-1 bg-canvas p-6 md:p-10">
-        <div className="max-w-7xl">
+      <main
+        className={`flex-1 bg-canvas p-6 md:p-10 ${
+          isBookingsPage
+            ? "lg:pb-0 lg:min-h-0 lg:flex lg:flex-col lg:overflow-hidden"
+            : ""
+        }`}
+      >
+        <div
+          className={`max-w-7xl w-full ${
+            isBookingsPage ? "lg:flex-1 lg:min-h-0 lg:flex lg:flex-col" : ""
+          }`}
+        >
           <Outlet />
         </div>
       </main>

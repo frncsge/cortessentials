@@ -66,6 +66,14 @@
   @apply bg-light border border-border-default shadow-sm rounded-xl overflow-hidden;
 }
 
+@utility admin-heading {
+  @apply text-xl md:text-2xl font-semibold tracking-tight text-dark;
+}
+
+@utility ui-subheading {
+  @apply text-base md:text-lg font-semibold tracking-tight text-dark;
+}
+
 @utility btn-primary {
   @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 bg-dark text-light font-medium cursor-pointer hover:bg-dark-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-dark disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
 }

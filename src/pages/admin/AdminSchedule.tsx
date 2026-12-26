@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Calendar from "../../components/Calendar";
+import SelectedDateCard from "../../components/SelectedDateCard";
 import WeeklyHoursCard from "../../components/WeeklyHoursCard";
 import DateOverrideCard, {
   type DateOverridePayload,
@@ -15,6 +16,7 @@ import {
   getMonthRange,
   toDateString,
 } from "../../utils/date";
+import { formatTime } from "../../utils/time";
 import type {
   WeeklyHour,
   DateOverride,
@@ -226,7 +228,7 @@ export default function AdminSchedule() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-heading">Schedule</h1>
+      <h1 className="admin-heading">Schedule</h1>
 
       <WeeklyHoursCard
         weeklyHours={weeklyHours}
@@ -235,20 +237,27 @@ export default function AdminSchedule() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
-        <Calendar
-          currentMonth={currentMonth}
-          selectedDate={selectedDate}
-          onMonthChange={handleMonthChange}
-          onSelectDate={setSelectedDate}
-          highlightedDates={datesWithCustomSchedule}
-          mutedDates={closedDates}
-        />
+        <div className="space-y-3 lg:sticky lg:top-10">
+          <Calendar
+            currentMonth={currentMonth}
+            selectedDate={selectedDate}
+            onMonthChange={handleMonthChange}
+            onSelectDate={setSelectedDate}
+            highlightedDates={datesWithCustomSchedule}
+            mutedDates={closedDates}
+          />
+          <SelectedDateCard
+            title={formatDisplayDate(selectedDate)}
+            subtitle={
+              effectiveOpenTime && effectiveCloseTime
+                ? `${formatTime(effectiveOpenTime)} – ${formatTime(effectiveCloseTime)}`
+                : "Closed"
+            }
+            loading={loading || loadingWeekly}
+          />
+        </div>
 
-        <section className="space-y-4">
-          <h2 className="font-display text-subheading">
-            {formatDisplayDate(selectedDate)}
-          </h2>
-
+        <section aria-label="Selected day schedule" className="space-y-4">
           <DateOverrideCard
             key={selectedDate}
             weeklyHour={selectedWeeklyHour}

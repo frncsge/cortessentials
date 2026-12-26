@@ -74,8 +74,8 @@ export default function WeeklyHoursCard({
   return (
     <div className="card p-6 space-y-4 flex flex-col">
       <div>
-        <h2 className="font-display text-subheading">Weekly Hours</h2>
-        <p className="text-sm text-muted">
+        <h2 className="ui-subheading">Weekly Hours</h2>
+        <p className="text-sm text-muted mt-0.5">
           Your default repeating schedule each week.
         </p>
       </div>

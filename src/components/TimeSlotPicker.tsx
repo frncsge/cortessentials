@@ -66,9 +66,7 @@ export default function TimeSlotPicker({
       {/* Header */}
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="font-display text-subheading tracking-tight text-dark">
-            Available Times
-          </h2>
+          <h2 className="ui-subheading">Available Times</h2>
           <p className="text-xs text-muted mt-0.5">
             {formatDisplayDate(selectedDate)}
           </p>

@@ -12,6 +12,11 @@ export function getMonthKey(date: Date): string {
   return `${year}-${month}`;
 }
 
+export function getMonthStart(dateStr: string): Date {
+  const [year, month] = dateStr.split("-").map(Number);
+  return new Date(year, month - 1, 1);
+}
+
 export function getMonthRange(currentMonth: Date): {
   firstDay: string;
   lastDay: string;
@@ -40,5 +45,15 @@ export function formatCompactDate(dateStr: string): string {
   return new Date(year, month - 1, day).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
+  });
+}
+
+export function formatShortDisplayDate(dateStr: string): string {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
   });
 }

@@ -1,33 +1,77 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  formatDisplayDate,
   getMonthKey,
   getMonthRange,
-  formatDisplayDate,
+  getMonthStart,
+  toDateString,
 } from "../../utils/date";
 import type { Booking, BookingStatus } from "../../types/bookingType";
 import { supabase } from "../../lib/supabase";
-import Calendar from "../../components/Calendar";
+import BookingFilterBar, {
+  type FilterServiceOption,
+} from "../../components/BookingFilterBar";
 import BookingCard from "../../components/BookingCard";
+import EmptyStateCard from "../../components/EmptyStateCard";
 import { BookingCardSkeleton, Skeleton } from "../../components/Skeleton";
 import Modal from "../../components/Modal";
 import EditBookingForm, {
   type UpdateBookingPayload,
 } from "../../components/EditBookingForm";
-import { useCalendar } from "../../hooks/useCalendar";
 import {
   ADMIN_SERVICES_QUERY_KEY,
   fetchAdminServices,
 } from "./AdminServices";
 
+const BOOKINGS_PAGE_SIZE = 1000;
+const ALL_BOOKINGS_QUERY_KEY = ["admin", "bookings", "all"] as const;
+
+async function fetchAllAdminBookings(): Promise<Booking[]> {
+  const all: Booking[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("bookings")
+      .select("*")
+      .order("booking_date", { ascending: true })
+      .order("start_time", { ascending: true })
+      .range(from, from + BOOKINGS_PAGE_SIZE - 1);
+
+    if (error) throw error;
+
+    const batch = data ?? [];
+    all.push(...batch);
+
+    if (batch.length < BOOKINGS_PAGE_SIZE) break;
+    from += BOOKINGS_PAGE_SIZE;
+  }
+
+  return all;
+}
+
 export default function AdminBookings() {
   const queryClient = useQueryClient();
-  const { currentMonth, selectedDate, handleMonthChange, setSelectedDate } =
-    useCalendar();
+  const [todayStr] = useState(() => toDateString(new Date()));
+  const [explicitDate, setExplicitDate] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() =>
+    getMonthStart(todayStr),
+  );
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStatuses, setSelectedStatuses] = useState<BookingStatus[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
-  const monthKey = getMonthKey(currentMonth);
-  const bookingsQueryKey = ["admin", "bookings", monthKey] as const;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const hasSearchOrFilters =
+    normalizedQuery.length > 0 ||
+    selectedStatuses.length > 0 ||
+    selectedServiceIds.length > 0;
+  const isGlobalMode = explicitDate === null && hasSearchOrFilters;
+  const activeDate = explicitDate ?? todayStr;
+  const popoverMonthKey = getMonthKey(calendarMonth);
 
   // Shared cached services list (filter active for EditBookingForm)
   const { data: allServices = [] } = useQuery({
@@ -37,32 +81,173 @@ export default function AdminBookings() {
   });
   const activeServices = allServices.filter((s) => s.is_active);
 
-  // Per-month cached bookings (short staleTime so new client bookings refresh silently)
-  const { data: bookings = [], isLoading: loading } = useQuery({
-    queryKey: bookingsQueryKey,
+  // Fast single-day bookings query (soft Today by default or explicit Calendar date)
+  const { data: dayBookings = [], isLoading: loadingDay } = useQuery({
+    queryKey: ["admin", "bookings", "day", activeDate] as const,
     queryFn: async (): Promise<Booking[]> => {
-      const { firstDay, lastDay } = getMonthRange(currentMonth);
-
       const { data, error } = await supabase
         .from("bookings")
         .select("*")
-        .gte("booking_date", firstDay)
-        .lte("booking_date", lastDay)
+        .eq("booking_date", activeDate)
         .order("start_time", { ascending: true });
 
       if (error) throw error;
       return data ?? [];
     },
+    enabled: !isGlobalMode,
     staleTime: 1000 * 30,
   });
 
-  const selectedDateBookings = bookings.filter(
-    (b) => b.booking_date === selectedDate,
-  );
+  // Lazy cross-month query when searching or filtering without an explicit date
+  const { data: allBookings = [], isLoading: loadingAll } = useQuery({
+    queryKey: ALL_BOOKINGS_QUERY_KEY,
+    queryFn: fetchAllAdminBookings,
+    enabled: isGlobalMode,
+    staleTime: 1000 * 30,
+  });
 
-  const datesWithBookings = new Set(
-    bookings.filter((b) => b.status !== "cancelled").map((b) => b.booking_date),
-  );
+  // Lazy date-only query for indicator dots while the Calendar popover is open
+  const { data: calendarBookingDates = [] } = useQuery({
+    queryKey: ["admin", "bookings", "dates", popoverMonthKey] as const,
+    queryFn: async (): Promise<string[]> => {
+      const { firstDay, lastDay } = getMonthRange(calendarMonth);
+
+      const { data, error } = await supabase
+        .from("bookings")
+        .select("booking_date")
+        .gte("booking_date", firstDay)
+        .lte("booking_date", lastDay)
+        .neq("status", "cancelled");
+
+      if (error) throw error;
+      return Array.from(new Set((data ?? []).map((row) => row.booking_date)));
+    },
+    enabled: isCalendarOpen,
+    staleTime: 1000 * 30,
+  });
+
+  const calendarHighlightedDates = new Set(calendarBookingDates);
+  const sourceBookings = isGlobalMode ? allBookings : dayBookings;
+  const loading = isGlobalMode ? loadingAll : loadingDay;
+
+  const serviceOptionMap = new Map<string, FilterServiceOption>();
+  for (const service of allServices) {
+    serviceOptionMap.set(service.id, { id: service.id, name: service.name });
+  }
+  for (const booking of sourceBookings) {
+    for (const service of booking.services) {
+      if (!serviceOptionMap.has(service.id)) {
+        serviceOptionMap.set(service.id, {
+          id: service.id,
+          name: service.name,
+        });
+      }
+    }
+  }
+  const serviceOptions = Array.from(serviceOptionMap.values());
+
+  const filteredBookings = hasSearchOrFilters
+    ? sourceBookings.filter((booking) => {
+        if (
+          selectedStatuses.length > 0 &&
+          !selectedStatuses.includes(booking.status)
+        ) {
+          return false;
+        }
+
+        if (
+          selectedServiceIds.length > 0 &&
+          !booking.services.some((service) =>
+            selectedServiceIds.includes(service.id),
+          )
+        ) {
+          return false;
+        }
+
+        if (normalizedQuery.length > 0) {
+          const haystack = [
+            booking.client_name,
+            booking.client_phone,
+            booking.client_email,
+            booking.notes ?? "",
+            ...booking.services.map((service) => service.name),
+          ]
+            .join(" ")
+            .toLowerCase();
+
+          if (!haystack.includes(normalizedQuery)) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+    : sourceBookings;
+
+  const singleDayBookings = !isGlobalMode
+    ? [...filteredBookings].sort((a, b) =>
+        a.start_time.localeCompare(b.start_time),
+      )
+    : [];
+
+  const upcomingBookings = isGlobalMode
+    ? filteredBookings
+        .filter((booking) => booking.booking_date >= todayStr)
+        .sort(
+          (a, b) =>
+            a.booking_date.localeCompare(b.booking_date) ||
+            a.start_time.localeCompare(b.start_time),
+        )
+    : [];
+
+  const pastBookings = isGlobalMode
+    ? filteredBookings
+        .filter((booking) => booking.booking_date < todayStr)
+        .sort(
+          (a, b) =>
+            b.booking_date.localeCompare(a.booking_date) ||
+            b.start_time.localeCompare(a.start_time),
+        )
+    : [];
+
+  const handleToggleStatus = (status: BookingStatus) => {
+    setSelectedStatuses((prev) =>
+      prev.includes(status)
+        ? prev.filter((item) => item !== status)
+        : [...prev, status],
+    );
+  };
+
+  const handleToggleService = (serviceId: string) => {
+    setSelectedServiceIds((prev) =>
+      prev.includes(serviceId)
+        ? prev.filter((item) => item !== serviceId)
+        : [...prev, serviceId],
+    );
+  };
+
+  const handleSelectDate = (date: string) => {
+    setExplicitDate(date);
+    setCalendarMonth(getMonthStart(date));
+  };
+
+  const handleClearDate = () => {
+    setExplicitDate(null);
+    setCalendarMonth(getMonthStart(todayStr));
+  };
+
+  const handleResetFilters = () => {
+    setSelectedStatuses([]);
+    setSelectedServiceIds([]);
+  };
+
+  const handleClearAll = () => {
+    setSearchQuery("");
+    setExplicitDate(null);
+    setCalendarMonth(getMonthStart(todayStr));
+    setSelectedStatuses([]);
+    setSelectedServiceIds([]);
+  };
 
   const handleUpdateStatus = async (id: string, status: BookingStatus) => {
     if (
@@ -87,9 +272,19 @@ export default function AdminBookings() {
       .eq("id", id);
 
     if (!error) {
-      queryClient.setQueryData<Booking[]>(bookingsQueryKey, (prev = []) =>
-        prev.map((b) => (b.id === id ? { ...b, status } : b)),
+      queryClient.setQueriesData<Booking[]>(
+        { queryKey: ["admin", "bookings", "day"] },
+        (prev) =>
+          prev?.map((b) => (b.id === id ? { ...b, status } : b)),
       );
+
+      queryClient.setQueryData<Booking[]>(ALL_BOOKINGS_QUERY_KEY, (prev) =>
+        prev?.map((b) => (b.id === id ? { ...b, status } : b)),
+      );
+
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "bookings", "dates"],
+      });
     }
   };
 
@@ -104,89 +299,228 @@ export default function AdminBookings() {
       .single();
 
     if (!error && data) {
-      const targetMonthKey = data.booking_date.slice(0, 7); // "YYYY-MM"
-      const isInCurrentMonth = targetMonthKey === monthKey;
+      const previousDate = editingBooking.booking_date;
+      const nextDate = data.booking_date;
+      const dateChanged = previousDate !== nextDate;
 
-      queryClient.setQueryData<Booking[]>(bookingsQueryKey, (prev = []) => {
-        if (!isInCurrentMonth) {
-          return prev.filter((b) => b.id !== editingBooking.id);
-        }
+      queryClient.setQueryData<Booking[]>(
+        ["admin", "bookings", "day", previousDate],
+        (prev) => {
+          if (!prev) return prev;
+          if (dateChanged) {
+            return prev.filter((b) => b.id !== editingBooking.id);
+          }
+          return prev
+            .map((b) => (b.id === editingBooking.id ? data : b))
+            .sort((a, b) => a.start_time.localeCompare(b.start_time));
+        },
+      );
 
-        return prev
-          .map((b) => (b.id === editingBooking.id ? data : b))
-          .sort((a, b) => a.start_time.localeCompare(b.start_time));
-      });
-
-      // If moved to a different month, invalidate that month's cache so it fetches fresh data when opened
-      if (!isInCurrentMonth) {
+      if (dateChanged) {
+        queryClient.setQueryData<Booking[]>(
+          ["admin", "bookings", "day", nextDate],
+          (prev) =>
+            prev
+              ? [...prev.filter((b) => b.id !== data.id), data].sort((a, b) =>
+                  a.start_time.localeCompare(b.start_time),
+                )
+              : prev,
+        );
         queryClient.invalidateQueries({
-          queryKey: ["admin", "bookings", targetMonthKey],
+          queryKey: ["admin", "bookings", "day", nextDate],
         });
       }
+
+      queryClient.setQueryData<Booking[]>(ALL_BOOKINGS_QUERY_KEY, (prev) =>
+        prev
+          ?.map((b) => (b.id === editingBooking.id ? data : b))
+          .sort(
+            (a, b) =>
+              a.booking_date.localeCompare(b.booking_date) ||
+              a.start_time.localeCompare(b.start_time),
+          ),
+      );
+
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "bookings", "dates"],
+      });
 
       setEditingBooking(null);
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <h1 className="font-display text-heading">Bookings</h1>
+  const resultCountLabel = isGlobalMode
+    ? `${filteredBookings.length} matching ${filteredBookings.length === 1 ? "booking" : "bookings"}`
+    : hasSearchOrFilters
+      ? `${singleDayBookings.length} of ${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`
+      : `${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`;
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
-        <Calendar
-          currentMonth={currentMonth}
-          selectedDate={selectedDate}
-          onMonthChange={handleMonthChange}
-          onSelectDate={setSelectedDate}
-          highlightedDates={datesWithBookings}
+  return (
+    <div className="max-w-4xl space-y-5 lg:space-y-0 lg:flex lg:flex-col lg:gap-5 lg:flex-1 lg:min-h-0">
+      <div className="shrink-0 space-y-4">
+        <h1 className="admin-heading">Bookings</h1>
+
+        <BookingFilterBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedDate={explicitDate}
+          todayStr={todayStr}
+          calendarMonth={calendarMonth}
+          onCalendarMonthChange={setCalendarMonth}
+          onSelectDate={handleSelectDate}
+          onClearDate={handleClearDate}
+          onCalendarOpenChange={setIsCalendarOpen}
+          calendarHighlightedDates={calendarHighlightedDates}
+          selectedStatuses={selectedStatuses}
+          onToggleStatus={handleToggleStatus}
+          selectedServiceIds={selectedServiceIds}
+          onToggleService={handleToggleService}
+          serviceOptions={serviceOptions}
+          onResetFilters={handleResetFilters}
+          onClearAll={handleClearAll}
         />
 
-        {/* selected day's bookings */}
-        <section className="space-y-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-subheading">
-              {formatDisplayDate(selectedDate)}
-            </h2>
-            {loading ? (
-              <Skeleton className="h-4 w-20" />
+        {/* Context strip */}
+        <div className="flex items-baseline justify-between gap-4 text-sm">
+          <p className="min-w-0 truncate">
+            {isGlobalMode ? (
+              <span className="font-medium text-dark">All bookings</span>
+            ) : activeDate === todayStr ? (
+              <>
+                <span className="font-medium text-dark">Today</span>
+                <span className="text-muted">
+                  {" "}
+                  · {formatDisplayDate(activeDate)}
+                </span>
+              </>
             ) : (
-              <span className="text-muted">
-                {selectedDateBookings.length}{" "}
-                {selectedDateBookings.length === 1 ? "Booking" : "Bookings"}
+              <span className="font-medium text-dark">
+                {formatDisplayDate(activeDate)}
               </span>
             )}
-          </div>
+          </p>
 
           {loading ? (
-            <div className="space-y-3" role="status" aria-label="Loading bookings">
-              <span className="sr-only">Loading bookings...</span>
-              {[1, 2, 3].map((n) => (
-                <BookingCardSkeleton key={n} />
-              ))}
-            </div>
-          ) : selectedDateBookings.length === 0 ? (
-            <div className="card p-8 text-center text-muted">
-              No bookings for this day.
-            </div>
+            <Skeleton className="h-4 w-20 shrink-0" />
           ) : (
-            <div className="space-y-3">
-              {selectedDateBookings.map((booking) => (
-                <BookingCard
-                  key={booking.id}
-                  booking={booking}
-                  onUpdateStatus={handleUpdateStatus}
-                  onEdit={setEditingBooking}
-                />
-              ))}
-            </div>
+            <span className="text-muted tabular-nums shrink-0">
+              {resultCountLabel}
+            </span>
           )}
-        </section>
+        </div>
       </div>
+
+      {/* Scrollable bookings feed */}
+      <section
+        aria-label={isGlobalMode ? "Matching bookings" : "Selected day bookings"}
+        className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:-mx-1 lg:px-1 lg:pt-0.5 lg:pb-10"
+      >
+        {loading ? (
+          <div
+            className="space-y-3"
+            role="status"
+            aria-label="Loading bookings"
+          >
+            <span className="sr-only">Loading bookings...</span>
+            {[1, 2, 3].map((n) => (
+              <BookingCardSkeleton key={n} />
+            ))}
+          </div>
+        ) : filteredBookings.length === 0 ? (
+          hasSearchOrFilters ? (
+            <EmptyStateCard
+              message="No bookings match your search or filters."
+              action={
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="btn-outline text-xs"
+                >
+                  Clear filters
+                </button>
+              }
+            />
+          ) : (
+            <EmptyStateCard
+              message={
+                activeDate === todayStr
+                  ? "No bookings for today."
+                  : "No bookings for this day."
+              }
+            />
+          )
+        ) : isGlobalMode ? (
+          <div className="space-y-3">
+            {upcomingBookings.map((booking) => (
+              <BookingCard
+                key={booking.id}
+                booking={booking}
+                onUpdateStatus={handleUpdateStatus}
+                onEdit={setEditingBooking}
+                showDate
+              />
+            ))}
+
+            {pastBookings.length > 0 && (
+              <>
+                <div
+                  className={`flex items-center gap-3 ${
+                    upcomingBookings.length > 0 ? "pt-3" : ""
+                  }`}
+                >
+                  <div className="h-px flex-1 bg-border-default" />
+                  <span className="text-xs font-medium text-muted tabular-nums">
+                    Past bookings ({pastBookings.length})
+                  </span>
+                  <div className="h-px flex-1 bg-border-default" />
+                </div>
+
+                {pastBookings.map((booking) => (
+                  <BookingCard
+                    key={booking.id}
+                    booking={booking}
+                    onUpdateStatus={handleUpdateStatus}
+                    onEdit={setEditingBooking}
+                    showDate
+                    isPast
+                  />
+                ))}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {singleDayBookings.map((booking) => (
+              <BookingCard
+                key={booking.id}
+                booking={booking}
+                onUpdateStatus={handleUpdateStatus}
+                onEdit={setEditingBooking}
+                isPast={booking.booking_date < todayStr}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       <Modal
         isOpen={!!editingBooking}
         onClose={() => setEditingBooking(null)}
         title="Edit Booking"
+        size="lg"
+        subtitle={
+          editingBooking && (
+            <p className="text-xs text-muted truncate">
+              <span className="font-medium text-secondary">
+                {editingBooking.client_name}
+              </span>
+              {" · "}
+              {editingBooking.client_phone}
+              {" · "}
+              {editingBooking.client_email}
+            </p>
+          )
+        }
       >
         {editingBooking && (
           <EditBookingForm

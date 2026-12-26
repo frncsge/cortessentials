@@ -3,13 +3,14 @@ import { toDateString } from "../utils/date";
 
 type CalendarProps = {
   currentMonth: Date;
-  selectedDate: string;
+  selectedDate: string | null;
   onMonthChange: (date: Date) => void;
   onSelectDate: (date: string) => void;
   highlightedDates?: Set<string>;
   mutedDates?: Set<string>;
   disabledDates?: Set<string>;
   disablePast?: boolean;
+  embedded?: boolean;
 };
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -23,6 +24,7 @@ export default function Calendar({
   mutedDates,
   disabledDates,
   disablePast = false,
+  embedded = false,
 }: CalendarProps) {
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -41,12 +43,14 @@ export default function Calendar({
   });
 
   return (
-    <div className="card p-5 sm:p-6 w-full border-border-default">
+    <div
+      className={
+        embedded ? "w-full" : "card p-5 sm:p-6 w-full border-border-default"
+      }
+    >
       {/* calendar's header */}
       <div className="flex items-center mb-4 gap-2 justify-between">
-        <h2 className="font-display text-subheading tracking-tight text-dark">
-          {monthLabel}
-        </h2>
+        <h2 className="ui-subheading">{monthLabel}</h2>
 
         <div className="flex items-center gap-1">
           <button
@@ -84,7 +88,7 @@ export default function Calendar({
         {Array.from({ length: daysInMonth }, (_, index) => index + 1).map(
           (day) => {
             const dateStr = toDateString(new Date(year, month, day));
-            const isSelected = dateStr === selectedDate;
+            const isSelected = selectedDate !== null && dateStr === selectedDate;
             const isToday = dateStr === todayStr;
             const isHighlighted = highlightedDates?.has(dateStr) ?? false;
             const isMuted = mutedDates?.has(dateStr) ?? false;

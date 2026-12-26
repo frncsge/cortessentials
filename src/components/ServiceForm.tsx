@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { Service, ServicePayload } from "../types/serviceType";
 import { FormInput } from "./FormField";
+import { ModalBody, ModalFooter } from "./Modal";
 
 type ServiceField = "name" | "price" | "duration";
 type FieldErrors = Partial<Record<ServiceField, string>>;
@@ -96,85 +97,97 @@ export default function ServiceForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-4">
-      <FormInput
-        ref={nameRef}
-        id="service-name"
-        label="Service Name"
-        type="text"
-        value={name}
-        onChange={(e) => {
-          setName(e.target.value);
-          clearFieldError("name");
-        }}
-        placeholder="e.g. CORTE (Haircut)"
-        error={fieldErrors.name}
-        shakeKey={shakeKey}
-      />
-
-      <div className="grid grid-cols-2 gap-3">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="flex flex-col min-h-0 flex-1"
+    >
+      <ModalBody className="space-y-4">
         <FormInput
-          ref={priceRef}
-          id="service-price"
-          label="Price (₱)"
-          type="number"
-          min="0"
-          step="any"
-          value={price}
+          ref={nameRef}
+          id="service-name"
+          label="Service Name"
+          type="text"
+          value={name}
           onChange={(e) => {
-            setPrice(e.target.value);
-            clearFieldError("price");
+            setName(e.target.value);
+            clearFieldError("name");
           }}
-          placeholder="129"
-          error={fieldErrors.price}
+          placeholder="e.g. CORTE (Haircut)"
+          error={fieldErrors.name}
           shakeKey={shakeKey}
         />
 
-        <FormInput
-          ref={durationRef}
-          id="service-duration"
-          label="Duration (min)"
-          type="number"
-          min="5"
-          step="5"
-          value={duration}
-          onChange={(e) => {
-            setDuration(e.target.value);
-            clearFieldError("duration");
-          }}
-          placeholder="45"
-          error={fieldErrors.duration}
-          shakeKey={shakeKey}
-        />
-      </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormInput
+            ref={priceRef}
+            id="service-price"
+            label="Price (₱)"
+            type="number"
+            min="0"
+            step="any"
+            value={price}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              clearFieldError("price");
+            }}
+            placeholder="129"
+            error={fieldErrors.price}
+            shakeKey={shakeKey}
+          />
 
-      <label className="flex items-center gap-2 text-sm cursor-pointer">
-        <input
-          type="checkbox"
-          checked={isActive}
-          onChange={(e) => setIsActive(e.target.checked)}
-          className="accent-dark w-4 h-4 cursor-pointer"
-        />
-        Available for booking
-      </label>
+          <FormInput
+            ref={durationRef}
+            id="service-duration"
+            label="Duration (min)"
+            type="number"
+            min="5"
+            step="5"
+            value={duration}
+            onChange={(e) => {
+              setDuration(e.target.value);
+              clearFieldError("duration");
+            }}
+            placeholder="45"
+            error={fieldErrors.duration}
+            shakeKey={shakeKey}
+          />
+        </div>
 
-      <div className="flex justify-end gap-2 pt-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-          className="btn-outline text-sm hover:bg-danger-subtle! hover:text-danger! hover:border-danger-border!"
-        >
-          Cancel
-        </button>
-        <button type="submit" disabled={saving} className="btn-primary text-sm">
-          {saving
-            ? "Saving..."
-            : initialValues
-              ? "Save Changes"
-              : "Add Service"}
-        </button>
-      </div>
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isActive}
+            onChange={(e) => setIsActive(e.target.checked)}
+            className="accent-dark w-4 h-4 cursor-pointer"
+          />
+          Available for booking
+        </label>
+      </ModalBody>
+
+      <ModalFooter align="end">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={saving}
+            className="btn-outline text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn-primary text-sm"
+          >
+            {saving
+              ? "Saving..."
+              : initialValues
+                ? "Save"
+                : "Add Service"}
+          </button>
+        </div>
+      </ModalFooter>
     </form>
   );
 }
