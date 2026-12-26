@@ -1,3 +1,5 @@
+import { LuCalendar, LuClock } from "react-icons/lu";
+import EmptyStateBox from "./EmptyStateBox";
 import type { Service } from "../types/serviceType";
 import { formatDisplayDate } from "../utils/date";
 import { addMinutesToTime, formatDuration, formatTime } from "../utils/time";
@@ -31,75 +33,106 @@ export default function BookingSummary({
       : null;
 
   return (
-    <div className="card p-5 space-y-4">
-      <h2 className="font-display text-subheading">Booking Summary</h2>
+    <section
+      aria-label="Booking summary"
+      className="card p-6 space-y-5 border-border-default"
+    >
+      {/* Header */}
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-subheading tracking-tight text-dark">
+          Booking Summary
+        </h2>
+        {selectedServices.length > 0 && (
+          <span className="text-xs font-medium text-muted tabular-nums">
+            {selectedServices.length}{" "}
+            {selectedServices.length === 1 ? "service" : "services"}
+          </span>
+        )}
+      </div>
 
+      {/* Selected Services */}
       {selectedServices.length === 0 ? (
-        <p className="text-sm text-muted">
-          Select at least one service to see your summary.
-        </p>
+        <EmptyStateBox
+          description="Select a service to build your appointment."
+          compact
+        />
       ) : (
-        <div className="space-y-2.5">
+        <ul className="space-y-3">
           {selectedServices.map((service) => (
-            <div
+            <li
               key={service.id}
-              className="flex items-start justify-between gap-3 text-sm"
+              className="flex items-start justify-between gap-4 text-sm"
             >
-              <div>
-                <p className="font-medium">{service.name}</p>
-                <p className="text-xs text-muted">
+              <div className="min-w-0">
+                <p className="font-medium text-dark leading-snug">
+                  {service.name}
+                </p>
+                <p className="text-xs text-muted mt-0.5 tabular-nums">
                   {formatDuration(service.duration_minutes)}
                 </p>
               </div>
-              <span className="font-medium tabular-nums shrink-0">
+              <span className="font-medium text-dark tabular-nums shrink-0 leading-snug">
                 ₱{service.price}
               </span>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
+      {/* Appointment Schedule */}
       {selectedDate && (
-        <div className="border-t border-black/10 pt-3 space-y-1.5 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted">Date</span>
-            <span className="font-medium text-right">
+        <dl className="rounded-lg bg-surface-subtle border border-border-subtle px-3.5 py-3 space-y-2 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <dt className="inline-flex items-center gap-2 text-muted shrink-0">
+              <LuCalendar size={14} aria-hidden="true" />
+              <span>Date</span>
+            </dt>
+            <dd className="font-medium text-dark text-right">
               {formatDisplayDate(selectedDate)}
-            </span>
+            </dd>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted">Time</span>
-            <span className="font-medium text-right">
-              {timeRange ?? "Pick a time"}
-            </span>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="inline-flex items-center gap-2 text-muted shrink-0">
+              <LuClock size={14} aria-hidden="true" />
+              <span>Time</span>
+            </dt>
+            <dd
+              className={`text-right tabular-nums ${
+                timeRange ? "font-medium text-dark" : "text-muted"
+              }`}
+            >
+              {timeRange ?? "Select a time"}
+            </dd>
           </div>
-        </div>
+        </dl>
       )}
 
-      <div className="border-t border-black/10 pt-3 flex items-center justify-between">
+      {/* Total */}
+      <div className="border-t border-border-default pt-4 flex items-baseline justify-between gap-4">
         <div>
-          <span className="text-sm font-medium block">Total</span>
+          <span className="text-sm font-medium text-dark block">Total</span>
           {totalDuration > 0 && (
-            <span className="text-xs text-muted">
+            <span className="text-xs text-muted tabular-nums">
               {formatDuration(totalDuration)}
             </span>
           )}
         </div>
-        <span className="text-subheading font-semibold tabular-nums">
-          ₱{totalPrice}
+        <span className="text-xl font-semibold tracking-tight text-dark tabular-nums">
+          {selectedServices.length > 0 ? `₱${totalPrice}` : "—"}
         </span>
       </div>
 
+      {/* Primary CTA */}
       {ctaLabel && onCtaClick && (
         <button
           type="button"
           onClick={onCtaClick}
           disabled={ctaDisabled}
-          className="btn-primary w-full text-sm"
+          className="btn-primary w-full text-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {ctaLabel}
         </button>
       )}
-    </div>
+    </section>
   );
 }

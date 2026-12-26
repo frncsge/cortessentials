@@ -11,6 +11,19 @@
   --color-dark: #000000;
   --color-light: #ffffff;
   --color-muted: #6b7280;
+  --color-secondary: #525252;
+
+  /* Theme-ready semantic surface, border & interaction tokens */
+  --color-surface-subtle: #fafafa;
+  --color-border-subtle: rgba(0, 0, 0, 0.06);
+  --color-border-default: rgba(0, 0, 0, 0.08);
+  --color-border-strong: rgba(0, 0, 0, 0.12);
+  --color-border-hover: rgba(0, 0, 0, 0.25);
+  --color-hover-subtle: rgba(0, 0, 0, 0.04);
+  --color-separator: rgba(0, 0, 0, 0.25);
+  --color-danger: #dc2626;
+
+  --shadow-bar-up: 0 -4px 16px rgba(0, 0, 0, 0.04);
 
   /* Left/right page gutter: 20px on mobile → 64px on desktop */
   --spacing-page: clamp(1.25rem, 4vw, 4rem);

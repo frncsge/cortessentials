@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { LuCheck } from "react-icons/lu";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase";
 import type { Service } from "../types/serviceType";
@@ -8,7 +7,6 @@ import type { DateOverride, WeeklyHour } from "../types/scheduleType";
 import { useCalendar } from "../hooks/useCalendar";
 import { getMonthRange, toDateString } from "../utils/date";
 import {
-  formatDuration,
   generateAvailableSlots,
   timeToMinutes,
   type BusyRange,
@@ -21,12 +19,10 @@ import BookingDetailsStep, {
 } from "../components/BookingDetailsStep";
 import BookingConfirmation from "../components/BookingConfirmation";
 import BookingSummary from "../components/BookingSummary";
-
-const STEPS = [
-  { num: 1, label: "Services" },
-  { num: 2, label: "Date & Time" },
-  { num: 3, label: "Details" },
-] as const;
+import BookingStepper, {
+  BookingHeaderProgressBar,
+} from "../components/BookingStepper";
+import MobileBookingBar from "../components/MobileBookingBar";
 
 const AUTO_JUMP_HORIZON_DAYS = 90;
 
@@ -428,24 +424,30 @@ export default function Book() {
 
   return (
     <div
-      className={`min-h-svh bg-neutral-50 ${
-        step === 2 ? "pb-28 lg:pb-12" : "pb-12"
+      className={`min-h-svh bg-surface-subtle ${
+        step === 1 || step === 2 ? "pb-28 lg:pb-12" : "pb-12"
       }`}
     >
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b surface">
-        <div className="max-w-7xl mx-auto px-page h-16 flex items-center">
+        <div className="max-w-7xl mx-auto px-page h-16 flex items-center justify-between gap-4">
           <Link
             to="/"
-            className="font-display text-subheading font-bold text-dark"
+            className="font-display text-subheading font-bold text-dark shrink-0"
           >
             CORTEssentials
           </Link>
+
+          {step !== 4 && (
+            <BookingStepper currentStep={step} onStepSelect={goToStep} />
+          )}
         </div>
+
+        {step !== 4 && <BookingHeaderProgressBar currentStep={step} />}
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-page py-8 space-y-8">
+      <main className="max-w-7xl mx-auto px-page py-6 sm:py-8">
         {step === 4 && selectedTime ? (
           <BookingConfirmation
             clientName={confirmedClientName}
@@ -455,62 +457,7 @@ export default function Book() {
             onBookAnother={handleBookAnother}
           />
         ) : (
-          <>
-            {/* Stepper */}
-            <nav
-              aria-label="Booking progress"
-              className="max-w-lg mx-auto flex items-start"
-            >
-              {STEPS.map((s, idx) => {
-                const done = step > s.num;
-                const current = step === s.num;
-
-                return (
-                  <div
-                    key={s.num}
-                    className={`flex items-start ${idx < STEPS.length - 1 ? "flex-1" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      disabled={s.num > step}
-                      onClick={() => s.num < step && goToStep(s.num)}
-                      className={`flex flex-col items-center gap-1.5 shrink-0 ${
-                        s.num < step ? "cursor-pointer" : "cursor-default"
-                      }`}
-                    >
-                      <span
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition ${
-                          current || done
-                            ? "bg-dark text-light"
-                            : "bg-white border border-black/20 text-muted"
-                        }`}
-                      >
-                        {done ? <LuCheck size={15} /> : s.num}
-                      </span>
-                      <span
-                        className={`text-xs whitespace-nowrap ${
-                          current || done
-                            ? "font-medium text-dark"
-                            : "text-muted"
-                        }`}
-                      >
-                        {s.label}
-                      </span>
-                    </button>
-
-                    {idx < STEPS.length - 1 && (
-                      <div
-                        className={`flex-1 h-0.5 mt-4 mx-2 sm:mx-3 transition-colors ${
-                          done ? "bg-dark" : "bg-black/15"
-                        }`}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </nav>
-
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
               <div>
                 {step === 1 && (
                   <BookingServiceStep
@@ -579,34 +526,25 @@ export default function Book() {
                 />
               </aside>
             </div>
-          </>
         )}
       </main>
 
       {/* Mobile Sticky Bottom Bar */}
       {(step === 1 || step === 2) && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t surface px-page py-3.5 flex items-center justify-between gap-4">
-          <div>
-            <p className="font-semibold tabular-nums">₱{totalPrice}</p>
-            <p className="text-xs text-muted">
-              {selectedServices.length}{" "}
-              {selectedServices.length === 1 ? "service" : "services"} ·{" "}
-              {formatDuration(totalDuration)}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={
-              step === 1
-                ? selectedServices.length === 0
-                : !selectedDate || !selectedTime
-            }
-            onClick={() => goToStep(step === 1 ? 2 : 3)}
-            className="btn-primary text-sm"
-          >
-            Continue →
-          </button>
-        </div>
+        <MobileBookingBar
+          step={step}
+          totalPrice={totalPrice}
+          totalDuration={totalDuration}
+          serviceCount={selectedServices.length}
+          selectedDate={selectedDate}
+          selectedTime={selectedTime}
+          disabled={
+            step === 1
+              ? selectedServices.length === 0
+              : !selectedDate || !selectedTime
+          }
+          onContinue={() => goToStep(step === 1 ? 2 : 3)}
+        />
       )}
     </div>
   );
