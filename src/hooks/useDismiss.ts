@@ -1,8 +1,9 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 type UseDismissOptions = {
   isOpen: boolean;
   containerRef: RefObject<HTMLElement | null>;
+  additionalRefs?: RefObject<HTMLElement | null>[];
   onDismiss: () => void;
   returnFocusRef?: RefObject<HTMLElement | null>;
   captureEscape?: boolean;
@@ -11,18 +12,30 @@ type UseDismissOptions = {
 export function useDismiss({
   isOpen,
   containerRef,
+  additionalRefs,
   onDismiss,
   returnFocusRef,
   captureEscape = false,
 }: UseDismissOptions) {
+  const additionalRefsRef = useRef(additionalRefs);
+
+  useEffect(() => {
+    additionalRefsRef.current = additionalRefs;
+  }, [additionalRefs]);
+
   useEffect(() => {
     if (!isOpen) return;
 
     const handleMouseDown = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const isInsideContainer =
+        containerRef.current?.contains(target) ?? false;
+      const isInsideAdditional =
+        additionalRefsRef.current?.some((ref) =>
+          ref.current?.contains(target),
+        ) ?? false;
+
+      if (!isInsideContainer && !isInsideAdditional) {
         onDismiss();
       }
     };

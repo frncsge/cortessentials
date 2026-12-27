@@ -82,6 +82,7 @@ export default function EditBookingForm({
 
   const datePickerRef = useRef<HTMLDivElement>(null);
   const dateButtonRef = useRef<HTMLButtonElement>(null);
+  const datePopoverRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
 
   const clearFieldError = (field: EditBookingField) => {
@@ -101,6 +102,7 @@ export default function EditBookingForm({
   useDismiss({
     isOpen: isDatePickerOpen,
     containerRef: datePickerRef,
+    additionalRefs: [datePopoverRef],
     onDismiss: handleDismissDatePicker,
     returnFocusRef: dateButtonRef,
     captureEscape: true,
@@ -338,7 +340,7 @@ export default function EditBookingForm({
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Custom Calendar Date Picker */}
-            <div ref={datePickerRef} className="relative space-y-1 min-w-0">
+            <div ref={datePickerRef} className="space-y-1 min-w-0">
               <label
                 htmlFor="edit-booking-date"
                 className="block text-sm font-medium"
@@ -374,21 +376,25 @@ export default function EditBookingForm({
                 <p className="text-xs text-danger">{fieldErrors.date}</p>
               )}
 
-              {isDatePickerOpen && (
-                <PopoverPanel ariaLabel="Choose booking date" align="left">
-                  <Calendar
-                    embedded
-                    currentMonth={datePickerMonth}
-                    selectedDate={bookingDate}
-                    onMonthChange={setDatePickerMonth}
-                    onSelectDate={(date) => {
-                      setBookingDate(date);
-                      clearFieldError("date");
-                      setIsDatePickerOpen(false);
-                    }}
-                  />
-                </PopoverPanel>
-              )}
+              <PopoverPanel
+                isOpen={isDatePickerOpen}
+                anchorRef={dateButtonRef}
+                panelRef={datePopoverRef}
+                ariaLabel="Choose booking date"
+                align="left"
+              >
+                <Calendar
+                  embedded
+                  currentMonth={datePickerMonth}
+                  selectedDate={bookingDate}
+                  onMonthChange={setDatePickerMonth}
+                  onSelectDate={(date) => {
+                    setBookingDate(date);
+                    clearFieldError("date");
+                    setIsDatePickerOpen(false);
+                  }}
+                />
+              </PopoverPanel>
             </div>
 
             {/* Start Time + live computed end time */}

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ADMIN_SESSION_KEYS,
+  useSessionState,
+} from "../../hooks/useSessionState";
+import {
   formatDisplayDate,
   getMonthKey,
   getMonthRange,
@@ -26,6 +30,48 @@ import {
 
 const BOOKINGS_PAGE_SIZE = 1000;
 const ALL_BOOKINGS_QUERY_KEY = ["admin", "bookings", "all"] as const;
+const VALID_BOOKING_STATUSES: ReadonlySet<string> = new Set<BookingStatus>([
+  "confirmed",
+  "completed",
+  "cancelled",
+]);
+
+type PersistedBookingFilters = {
+  explicitDate: string | null;
+  searchQuery: string;
+  selectedStatuses: BookingStatus[];
+  selectedServiceIds: string[];
+};
+
+const DEFAULT_BOOKING_FILTERS: PersistedBookingFilters = {
+  explicitDate: null,
+  searchQuery: "",
+  selectedStatuses: [],
+  selectedServiceIds: [],
+};
+
+function isValidBookingFilters(
+  value: unknown,
+): value is PersistedBookingFilters {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+
+  const hasValidDate =
+    candidate.explicitDate === null ||
+    (typeof candidate.explicitDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(candidate.explicitDate));
+
+  return (
+    hasValidDate &&
+    typeof candidate.searchQuery === "string" &&
+    Array.isArray(candidate.selectedStatuses) &&
+    candidate.selectedStatuses.every(
+      (item) => typeof item === "string" && VALID_BOOKING_STATUSES.has(item),
+    ) &&
+    Array.isArray(candidate.selectedServiceIds) &&
+    candidate.selectedServiceIds.every((item) => typeof item === "string")
+  );
+}
 
 async function fetchAllAdminBookings(): Promise<Booking[]> {
   const all: Booking[] = [];
@@ -54,15 +100,18 @@ async function fetchAllAdminBookings(): Promise<Booking[]> {
 export default function AdminBookings() {
   const queryClient = useQueryClient();
   const [todayStr] = useState(() => toDateString(new Date()));
-  const [explicitDate, setExplicitDate] = useState<string | null>(null);
+  const [filters, setFilters] = useSessionState<PersistedBookingFilters>(
+    ADMIN_SESSION_KEYS.bookingsFilters,
+    DEFAULT_BOOKING_FILTERS,
+    isValidBookingFilters,
+  );
+  const { explicitDate, searchQuery, selectedStatuses, selectedServiceIds } =
+    filters;
   const [calendarMonth, setCalendarMonth] = useState(() =>
-    getMonthStart(todayStr),
+    getMonthStart(explicitDate ?? todayStr),
   );
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatuses, setSelectedStatuses] = useState<BookingStatus[]>([]);
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const hasSearchOrFilters =
@@ -210,43 +259,49 @@ export default function AdminBookings() {
         )
     : [];
 
+  const handleSearchChange = (value: string) => {
+    setFilters((prev) => ({ ...prev, searchQuery: value }));
+  };
+
   const handleToggleStatus = (status: BookingStatus) => {
-    setSelectedStatuses((prev) =>
-      prev.includes(status)
-        ? prev.filter((item) => item !== status)
-        : [...prev, status],
-    );
+    setFilters((prev) => ({
+      ...prev,
+      selectedStatuses: prev.selectedStatuses.includes(status)
+        ? prev.selectedStatuses.filter((item) => item !== status)
+        : [...prev.selectedStatuses, status],
+    }));
   };
 
   const handleToggleService = (serviceId: string) => {
-    setSelectedServiceIds((prev) =>
-      prev.includes(serviceId)
-        ? prev.filter((item) => item !== serviceId)
-        : [...prev, serviceId],
-    );
+    setFilters((prev) => ({
+      ...prev,
+      selectedServiceIds: prev.selectedServiceIds.includes(serviceId)
+        ? prev.selectedServiceIds.filter((item) => item !== serviceId)
+        : [...prev.selectedServiceIds, serviceId],
+    }));
   };
 
   const handleSelectDate = (date: string) => {
-    setExplicitDate(date);
+    setFilters((prev) => ({ ...prev, explicitDate: date }));
     setCalendarMonth(getMonthStart(date));
   };
 
   const handleClearDate = () => {
-    setExplicitDate(null);
+    setFilters((prev) => ({ ...prev, explicitDate: null }));
     setCalendarMonth(getMonthStart(todayStr));
   };
 
   const handleResetFilters = () => {
-    setSelectedStatuses([]);
-    setSelectedServiceIds([]);
+    setFilters((prev) => ({
+      ...prev,
+      selectedStatuses: [],
+      selectedServiceIds: [],
+    }));
   };
 
   const handleClearAll = () => {
-    setSearchQuery("");
-    setExplicitDate(null);
+    setFilters(DEFAULT_BOOKING_FILTERS);
     setCalendarMonth(getMonthStart(todayStr));
-    setSelectedStatuses([]);
-    setSelectedServiceIds([]);
   };
 
   const handleUpdateStatus = async (id: string, status: BookingStatus) => {
@@ -362,7 +417,7 @@ export default function AdminBookings() {
 
         <BookingFilterBar
           searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+          onSearchChange={handleSearchChange}
           selectedDate={explicitDate}
           todayStr={todayStr}
           calendarMonth={calendarMonth}

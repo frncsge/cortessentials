@@ -66,8 +66,11 @@ export default function BookingFilterBar({
 }: BookingFilterBarProps) {
   const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const barRowRef = useRef<HTMLDivElement>(null);
   const calendarButtonRef = useRef<HTMLButtonElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const calendarPopoverRef = useRef<HTMLDivElement>(null);
+  const filterPopoverRef = useRef<HTMLDivElement>(null);
 
   const activeFilterCount = selectedStatuses.length + selectedServiceIds.length;
   const hasActiveChips = selectedDate !== null || activeFilterCount > 0;
@@ -84,6 +87,7 @@ export default function BookingFilterBar({
   useDismiss({
     isOpen: openPopover !== null,
     containerRef,
+    additionalRefs: [calendarPopoverRef, filterPopoverRef],
     onDismiss: handleDismiss,
     returnFocusRef:
       openPopover === "calendar" ? calendarButtonRef : filterButtonRef,
@@ -100,7 +104,7 @@ export default function BookingFilterBar({
 
   return (
     <div ref={containerRef} className="space-y-2.5">
-      <div className="relative flex items-stretch gap-2">
+      <div ref={barRowRef} className="flex items-stretch gap-2">
         {/* Search input */}
         <div className="relative flex-1 min-w-0">
           <LuSearch
@@ -184,101 +188,109 @@ export default function BookingFilterBar({
         </button>
 
         {/* Anchored calendar popover */}
-        {openPopover === "calendar" && (
-          <PopoverPanel ariaLabel="Filter by date" className="space-y-3">
-            <Calendar
-              embedded
-              currentMonth={calendarMonth}
-              selectedDate={selectedDate}
-              onMonthChange={onCalendarMonthChange}
-              onSelectDate={(date) => {
-                onSelectDate(date);
+        <PopoverPanel
+          isOpen={openPopover === "calendar"}
+          anchorRef={barRowRef}
+          panelRef={calendarPopoverRef}
+          ariaLabel="Filter by date"
+          className="space-y-3"
+        >
+          <Calendar
+            embedded
+            currentMonth={calendarMonth}
+            selectedDate={selectedDate}
+            onMonthChange={onCalendarMonthChange}
+            onSelectDate={(date) => {
+              onSelectDate(date);
+              setOpenPopover(null);
+            }}
+            highlightedDates={calendarHighlightedDates}
+          />
+
+          <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
+            <button
+              type="button"
+              onClick={() => {
+                onClearDate();
                 setOpenPopover(null);
               }}
-              highlightedDates={calendarHighlightedDates}
-            />
-
-            <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
-              <button
-                type="button"
-                onClick={() => {
-                  onClearDate();
-                  setOpenPopover(null);
-                }}
-                className="text-xs font-medium text-muted hover:text-dark cursor-pointer transition"
-              >
-                {selectedDate ? "Reset to today" : "Jump to today"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpenPopover(null)}
-                className="text-xs font-medium text-dark hover:underline cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </PopoverPanel>
-        )}
+              className="text-xs font-medium text-muted hover:text-dark cursor-pointer transition"
+            >
+              {selectedDate ? "Reset to today" : "Jump to today"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpenPopover(null)}
+              className="text-xs font-medium text-dark hover:underline cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </PopoverPanel>
 
         {/* Anchored filter popover */}
-        {openPopover === "filter" && (
-          <PopoverPanel ariaLabel="Filter bookings" className="space-y-4">
-            {/* Status filter */}
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-muted">Status</p>
-              <div className="flex flex-wrap gap-1.5">
-                {STATUS_OPTIONS.map((option) => (
+        <PopoverPanel
+          isOpen={openPopover === "filter"}
+          anchorRef={barRowRef}
+          panelRef={filterPopoverRef}
+          ariaLabel="Filter bookings"
+          className="space-y-4"
+        >
+          {/* Status filter */}
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted">Status</p>
+            <div className="flex flex-wrap gap-1.5">
+              {STATUS_OPTIONS.map((option) => (
+                <TogglePill
+                  key={option.value}
+                  label={option.label}
+                  selected={selectedStatuses.includes(option.value)}
+                  onClick={() => onToggleStatus(option.value)}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Service filter */}
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted">Service</p>
+            {serviceOptions.length === 0 ? (
+              <p className="text-xs text-muted italic">
+                No services available.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                {serviceOptions.map((service) => (
                   <TogglePill
-                    key={option.value}
-                    label={option.label}
-                    selected={selectedStatuses.includes(option.value)}
-                    onClick={() => onToggleStatus(option.value)}
+                    key={service.id}
+                    label={service.name}
+                    selected={selectedServiceIds.includes(service.id)}
+                    onClick={() => onToggleService(service.id)}
                   />
                 ))}
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* Service filter */}
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-muted">Service</p>
-              {serviceOptions.length === 0 ? (
-                <p className="text-xs text-muted italic">
-                  No services available.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
-                  {serviceOptions.map((service) => (
-                    <TogglePill
-                      key={service.id}
-                      label={service.name}
-                      selected={selectedServiceIds.includes(service.id)}
-                      onClick={() => onToggleService(service.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Popover footer */}
-            <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
-              <button
-                type="button"
-                onClick={onResetFilters}
-                disabled={activeFilterCount === 0}
-                className="text-xs font-medium text-muted hover:text-dark disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpenPopover(null)}
-                className="text-xs font-medium text-dark hover:underline cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </PopoverPanel>
-        )}
+          {/* Popover footer */}
+          <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
+            <button
+              type="button"
+              onClick={onResetFilters}
+              disabled={activeFilterCount === 0}
+              className="text-xs font-medium text-muted hover:text-dark disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpenPopover(null)}
+              className="text-xs font-medium text-dark hover:underline cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </PopoverPanel>
       </div>
 
       {/* Removable active filter chips */}

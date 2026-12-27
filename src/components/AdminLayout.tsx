@@ -3,6 +3,7 @@ import type { IconType } from "react-icons";
 import { LuCalendarCheck, LuClock, LuScissors, LuLogOut } from "react-icons/lu";
 import { supabase } from "../lib/supabase";
 import { queryClient } from "../lib/queryClient";
+import { clearAdminSessionState } from "../hooks/useSessionState";
 import { FiSidebar } from "react-icons/fi";
 import { useState } from "react";
 import TopLoadingBar from "./TopLoadingBar";
@@ -33,6 +34,7 @@ export default function AdminLayout() {
   const handleLogout = async () => {
     if (!confirm("Are you sure you want to log out?")) return;
     await supabase.auth.signOut();
+    clearAdminSessionState();
     queryClient.clear();
   };
 
