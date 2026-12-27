@@ -29,6 +29,7 @@ export function useCalendar() {
   return {
     currentMonth,
     selectedDate,
+    setCurrentMonth,
     handleMonthChange,
     setSelectedDate,
     jumpToDate,

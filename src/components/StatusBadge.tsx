@@ -2,22 +2,22 @@ import type { BookingStatus } from "../types/bookingType";
 
 type BadgeStatus = BookingStatus | "active" | "hidden";
 
-type StatusBageProps = {
+type StatusBadgeProps = {
   status: BadgeStatus;
 };
 
 const statusStyles: Record<BadgeStatus, string> = {
-  confirmed: "bg-emerald-50 text-emerald-700",
-  completed: "bg-neutral-100 text-neutral-700",
-  cancelled: "bg-red-50 text-red-600",
-  active: "bg-emerald-50 text-emerald-700",
-  hidden: "bg-neutral-100 text-neutral-700",
+  confirmed: "bg-success-subtle text-success border-success-border",
+  completed: "bg-light text-secondary border-border-default",
+  cancelled: "bg-danger-subtle text-danger border-danger-border",
+  active: "bg-success-subtle text-success border-success-border",
+  hidden: "bg-light text-secondary border-border-default",
 };
 
-export default function StatusBadge({ status }: StatusBageProps) {
+export default function StatusBadge({ status }: StatusBadgeProps) {
   return (
     <div
-      className={`text-xs font-medium capitalize px-2.5 py-2 rounded-full ${statusStyles[status]}`}
+      className={`text-xs font-medium capitalize px-2.5 py-1.5 rounded-full border ${statusStyles[status]}`}
     >
       {status}
     </div>

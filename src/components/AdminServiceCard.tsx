@@ -38,7 +38,7 @@ export default function AdminServiceCard({
           <button
             type="button"
             onClick={() => onToggleActive(service)}
-            className="btn-outline text-xs hover:bg-neutral-100! hover:text-dark!"
+            className="btn-outline text-xs hover:bg-hover-subtle! hover:text-dark!"
           >
             {service.is_active ? "Hide" : "Activate"}
           </button>
@@ -54,7 +54,7 @@ export default function AdminServiceCard({
             onClick={() => onDelete(service)}
             aria-label={`Delete ${service.name}`}
             title="Delete"
-            className="btn-outline text-xs hover:bg-red-50! text-red-600! border-red-200!"
+            className="btn-outline text-xs hover:bg-danger-subtle! text-danger! border-danger-border!"
           >
             <LuTrash2 size={16} />
           </button>

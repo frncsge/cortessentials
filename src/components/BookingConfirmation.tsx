@@ -42,7 +42,7 @@ export default function BookingConfirmation({
           {!prefersReducedMotion && (
             <motion.span
               aria-hidden="true"
-              className="absolute inset-0 rounded-full bg-emerald-200/70"
+              className="absolute inset-0 rounded-full bg-success-border/70"
               initial={{ scale: 0.85, opacity: 0.65 }}
               animate={{ scale: 1.65, opacity: 0 }}
               transition={{ duration: 0.65, delay: 0.12, ease: "easeOut" }}
@@ -50,7 +50,7 @@ export default function BookingConfirmation({
           )}
 
           <motion.div
-            className="relative w-14 h-14 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center ring-1 ring-emerald-200/60"
+            className="relative w-14 h-14 rounded-full bg-success-subtle text-success flex items-center justify-center ring-1 ring-success-border"
             initial={
               prefersReducedMotion ? false : { scale: 0, opacity: 0 }
             }

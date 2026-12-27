@@ -14,6 +14,8 @@ type BlockedTimesCardProps = {
   blockedTimes: BlockedTime[];
   openTime: string | null;
   closeTime: string | null;
+  activeBlockId?: string | null;
+  onActiveBlockChange?: (id: string | null) => void;
   loading: boolean;
   onAdd: (payload: BlockedTimePayload) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -23,6 +25,8 @@ export default function BlockedTimesCard({
   blockedTimes,
   openTime,
   closeTime,
+  activeBlockId = null,
+  onActiveBlockChange,
   loading,
   onAdd,
   onDelete,
@@ -84,16 +88,19 @@ export default function BlockedTimesCard({
 
     setDeletingId(id);
     await onDelete(id);
+    if (activeBlockId === id) {
+      onActiveBlockChange?.(null);
+    }
     setDeletingId(null);
   };
 
   return (
-    <div className="card p-5 space-y-4">
+    <div className="card p-5 sm:p-6 space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h3 className="font-medium mb-1">Blocked Times</h3>
           <p className="text-sm text-muted">
-            Unavailable windows during this day.
+            Block off breaks or errands during open hours.
           </p>
         </div>
 
@@ -101,9 +108,9 @@ export default function BlockedTimesCard({
           <button
             type="button"
             onClick={handleOpenForm}
-            className="btn-outline text-sm"
+            className="btn-outline text-sm shrink-0"
           >
-            Add
+            + Add block
           </button>
         )}
       </div>
@@ -143,7 +150,7 @@ export default function BlockedTimesCard({
             className="input-field text-sm py-2 resize-none"
           />
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
 
           <div className="flex justify-end gap-2">
             <button
@@ -153,7 +160,7 @@ export default function BlockedTimesCard({
                 setIsAdding(false);
               }}
               disabled={saving}
-              className="btn-outline text-sm hover:bg-red-50! hover:text-red-600! hover:border-red-200!"
+              className="btn-outline text-sm"
             >
               Cancel
             </button>
@@ -170,7 +177,7 @@ export default function BlockedTimesCard({
 
       {loading ? (
         <div
-          className="divide-y divide-black/5"
+          className="divide-y divide-border-subtle"
           role="status"
           aria-label="Loading blocked times"
         >
@@ -196,32 +203,49 @@ export default function BlockedTimesCard({
           </p>
         )
       ) : (
-        <div className="divide-y divide-black/5">
-          {blockedTimes.map((block) => (
-            <div
-              key={block.id}
-              className="py-2.5 flex items-center justify-between gap-3"
-            >
-              <div>
-                <p className="text-sm font-medium">
-                  {formatTime(block.start_time)} – {formatTime(block.end_time)}
-                </p>
-                {block.reason && (
-                  <p className="text-sm text-muted">{block.reason}</p>
-                )}
-              </div>
+        <div className="divide-y divide-border-subtle">
+          {blockedTimes.map((block) => {
+            const isActive = activeBlockId === block.id;
 
-              <button
-                type="button"
-                aria-label="Delete blocked time"
-                disabled={deletingId === block.id}
-                onClick={() => handleDelete(block.id)}
-                className="p-2 rounded-lg text-muted hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer transition"
+            return (
+              <div
+                key={block.id}
+                onMouseEnter={() => onActiveBlockChange?.(block.id)}
+                onMouseLeave={() => onActiveBlockChange?.(null)}
+                onClick={() =>
+                  onActiveBlockChange?.(isActive ? null : block.id)
+                }
+                className={`py-2.5 px-2.5 -mx-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${
+                  isActive
+                    ? "bg-surface-subtle ring-1 ring-inset ring-border-strong"
+                    : "hover:bg-hover-subtle"
+                }`}
               >
-                <LuTrash2 size={16} />
-              </button>
-            </div>
-          ))}
+                <div>
+                  <p className="text-sm font-medium tabular-nums">
+                    {formatTime(block.start_time)} –{" "}
+                    {formatTime(block.end_time)}
+                  </p>
+                  {block.reason && (
+                    <p className="text-sm text-muted">{block.reason}</p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Delete blocked time"
+                  disabled={deletingId === block.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDelete(block.id);
+                  }}
+                  className="p-2 rounded-lg text-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-50 cursor-pointer transition shrink-0"
+                >
+                  <LuTrash2 size={16} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

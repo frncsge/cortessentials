@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
-import { LuArrowLeft } from "react-icons/lu";
 import type { Service } from "../types/serviceType";
 import {
   normalizePhilippinePhone,
   validateEmail,
   validatePhilippinePhone,
 } from "../utils/validation";
-import BookingSummary from "./BookingSummary";
+import BookingStepHeader from "./BookingStepHeader";
+import CollapsibleBookingSummary from "./CollapsibleBookingSummary";
 import { FormInput, FormTextarea } from "./FormField";
 import TurnstileWidget from "./TurnstileWidget";
 
@@ -155,34 +155,28 @@ export default function BookingDetailsStep({
 
   return (
     <div className="space-y-5">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onBack}
-            disabled={submitting}
-            aria-label="Back to date and time"
-            className="p-2 -ml-2 rounded-lg text-muted hover:text-dark hover:bg-black/5 cursor-pointer disabled:opacity-40 transition"
-          >
-            <LuArrowLeft size={22} />
-          </button>
-          <h1 className="font-display text-heading">Your details</h1>
-        </div>
-        <p className="text-muted text-sm">
-          Fill in your contact info to reserve your spot.
-        </p>
-      </div>
+      <BookingStepHeader
+        title="Your details"
+        subtitle="Fill in your contact info to reserve your spot."
+        backLabel="Back to date & time"
+        onBack={onBack}
+        backDisabled={submitting}
+      />
 
-      {/* Mobile Booking Review */}
+      {/* Mobile Collapsible Booking Review */}
       <div className="lg:hidden">
-        <BookingSummary
+        <CollapsibleBookingSummary
           selectedServices={selectedServices}
           selectedDate={selectedDate}
           selectedTime={selectedTime}
         />
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="card p-5 space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="card p-5 sm:p-6 space-y-4 border-border-default"
+      >
         <FormInput
           ref={nameRef}
           id="client-name"
@@ -229,7 +223,7 @@ export default function BookingDetailsStep({
           id="client-notes"
           label="Notes"
           optional
-          rows={3}
+          rows={2}
           value={values.notes}
           onChange={(e) => handleFieldChange("notes", e.target.value)}
           placeholder="e.g. Low taper fade, student/senior discount..."
@@ -246,13 +240,15 @@ export default function BookingDetailsStep({
         />
 
         {displayError && (
-          <p className="text-sm text-red-600">{displayError}</p>
+          <p role="alert" className="text-sm text-danger">
+            {displayError}
+          </p>
         )}
 
         <button
           type="submit"
           disabled={submitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
-          className="btn-primary w-full text-sm"
+          className="btn-primary w-full min-h-11 text-sm tabular-nums transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {submitting
             ? "Confirming booking..."

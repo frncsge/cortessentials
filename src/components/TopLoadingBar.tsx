@@ -6,7 +6,7 @@ export default function TopLoadingBar() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed top-16 md:top-0 inset-x-0 md:left-60 z-30 h-0.5 overflow-hidden pointer-events-none transition-opacity duration-200 ${
+      className={`fixed top-14 md:top-0 inset-x-0 md:left-60 z-30 h-0.5 overflow-hidden pointer-events-none transition-opacity duration-200 ${
         isFetching > 0 ? "opacity-100" : "opacity-0"
       }`}
     >

@@ -1,7 +1,9 @@
-import { navLinks } from "../constants/navLinks";
-import { LuMenu } from "react-icons/lu";
 import { useState, useEffect } from "react";
+import { Link } from "react-router";
+import { LuMenu } from "react-icons/lu";
 import { IoClose } from "react-icons/io5";
+import { navLinks } from "../constants/navLinks";
+import { BOOKING_URL } from "../constants/links";
 
 function Navbar() {
   const [openMenu, setOpenMenu] = useState(false);
@@ -15,60 +17,98 @@ function Navbar() {
   }, [openMenu]);
 
   return (
-    <nav className="bg-white sticky top-0 z-50 h-16 flex justify-between items-center border-b px-page surface">
-      <span className="font-bold text-subheading font-display">
-        <a href="#">CORTEssentials</a>
-      </span>
-
-      <ul className="hidden md:flex gap-8 items-center">
-        {navLinks.map((link) => (
-          <li className="hover:underline" key={link.id}>
-            <a href={link.href}>{link.label}</a>
-          </li>
-        ))}
-      </ul>
-
-      <button
-        className="md:hidden p-3 -mr-3"
-        aria-label="Open menu"
-        onClick={() => setOpenMenu(true)}
+    <header className="sticky top-0 z-50 border-b surface">
+      <nav
+        aria-label="Primary"
+        className="max-w-7xl mx-auto h-16 px-page flex justify-between items-center gap-6"
       >
-        <LuMenu size={22} />
-      </button>
-
-      {openMenu && (
-        <div
-          className="fixed inset-0 bg-black/40 md:hidden"
-          onClick={() => setOpenMenu(false)}
-        />
-      )}
-
-      <aside
-        className={`fixed inset-y-0 right-0 w-64 bg-light border-l px-6 py-2 flex flex-col gap-8 md:hidden transition-transform duration-300 ${openMenu ? "translate-x-0" : "translate-x-full"} surface`}
-      >
-        <button
-          className="self-end p-3 -mr-3"
-          aria-label="Close menu"
-          onClick={() => setOpenMenu(false)}
+        <a
+          href="#"
+          className="text-subheading font-display tracking-tight text-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm"
         >
-          <IoClose size={24} />
+          CORTEssentials
+        </a>
+
+        <div className="hidden md:flex items-center gap-8">
+          <ul className="flex gap-7 items-center">
+            {navLinks.map((link) => (
+              <li key={link.id}>
+                <a
+                  href={link.href}
+                  className="text-sm font-medium text-secondary hover:text-dark transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <Link to={BOOKING_URL} className="btn-primary text-sm py-2 px-4">
+            Book now
+          </Link>
+        </div>
+
+        <button
+          type="button"
+          className="md:hidden p-2.5 -mr-2.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out"
+          aria-label="Open menu"
+          aria-expanded={openMenu}
+          onClick={() => setOpenMenu(true)}
+        >
+          <LuMenu size={22} />
         </button>
 
-        <ul className="flex flex-col text-subheading">
-          {navLinks.map((link) => (
-            <li className="hover:underline" key={link.id}>
-              <a
-                className="block py-3 px-6 -mx-6"
-                href={link.href}
-                onClick={() => setOpenMenu(false)}
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </aside>
-    </nav>
+        {openMenu && (
+          <div
+            className="fixed inset-0 bg-dark/40 md:hidden"
+            onClick={() => setOpenMenu(false)}
+          />
+        )}
+
+        <aside
+          aria-label="Mobile menu"
+          className={`fixed inset-y-0 right-0 w-72 bg-light border-l border-border-default px-6 py-4 flex flex-col gap-6 md:hidden transition-transform duration-200 ease-out motion-reduce:transition-none shadow-lg ${openMenu ? "translate-x-0" : "translate-x-full"}`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-subheading font-display tracking-tight text-dark">
+              CORTEssentials
+            </span>
+            <button
+              type="button"
+              className="p-2 -mr-2 rounded-lg text-secondary hover:text-dark hover:bg-hover-subtle active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[color,background-color,transform] duration-150 ease-out"
+              aria-label="Close menu"
+              onClick={() => setOpenMenu(false)}
+            >
+              <IoClose size={22} />
+            </button>
+          </div>
+
+          <ul className="flex flex-col divide-y divide-border-subtle">
+            {navLinks.map((link) => (
+              <li key={link.id}>
+                <a
+                  className="block py-3.5 text-base font-medium text-secondary hover:text-dark transition-colors duration-150"
+                  href={link.href}
+                  onClick={() => setOpenMenu(false)}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-auto pt-4 border-t border-border-subtle">
+            <Link
+              to={BOOKING_URL}
+              onClick={() => setOpenMenu(false)}
+              className="btn-primary w-full text-sm min-h-11"
+            >
+              Book now
+            </Link>
+          </div>
+        </aside>
+      </nav>
+    </header>
   );
 }
 

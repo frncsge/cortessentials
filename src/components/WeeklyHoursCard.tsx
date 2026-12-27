@@ -73,18 +73,35 @@ export default function WeeklyHoursCard({
 
   return (
     <div className="card p-6 space-y-4 flex flex-col">
-      <div>
-        <h2 className="font-display text-subheading">Weekly Hours</h2>
-        <p className="text-sm text-muted">
-          Your default repeating schedule each week.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="ui-subheading">Weekly Hours</h2>
+          <p className="text-sm text-muted mt-0.5">
+            Your default repeating schedule each week.
+          </p>
+        </div>
+
+        {!isEditing &&
+          (loading ? (
+            <Skeleton className="h-9 w-16 rounded-lg shrink-0" />
+          ) : (
+            weeklyHours.length > 0 && (
+              <button
+                type="button"
+                onClick={handleEdit}
+                className="btn-outline text-sm shrink-0"
+              >
+                Edit
+              </button>
+            )
+          ))}
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       {loading ? (
         <div
-          className="divide-y divide-black/5"
+          className="divide-y divide-border-subtle"
           role="status"
           aria-label="Loading weekly hours"
         >
@@ -101,7 +118,7 @@ export default function WeeklyHoursCard({
           ))}
         </div>
       ) : (
-        <div className="divide-y divide-black/5">
+        <div className="divide-y divide-border-subtle">
           {isEditing
             ? draft.map((day) => (
                 <div
@@ -166,7 +183,9 @@ export default function WeeklyHoursCard({
                   <span className={day.is_open ? "font-medium" : "text-muted"}>
                     {DAY_NAMES[day.day_of_week]}
                   </span>
-                  <span className={day.is_open ? "" : "text-muted"}>
+                  <span
+                    className={`tabular-nums ${day.is_open ? "" : "text-muted"}`}
+                  >
                     {day.is_open && day.start_time && day.end_time
                       ? `${formatTime(day.start_time)} – ${formatTime(day.end_time)}`
                       : "Closed"}
@@ -175,13 +194,13 @@ export default function WeeklyHoursCard({
               ))}
         </div>
       )}
-      {isEditing ? (
-        <div className="flex items-center gap-2 self-end">
+      {isEditing && (
+        <div className="flex items-center gap-2 self-end pt-1">
           <button
             type="button"
             onClick={handleCancel}
             disabled={saving}
-            className="btn-outline text-sm hover:bg-red-50! hover:text-red-600! hover:border-red-200!"
+            className="btn-outline text-sm"
           >
             Cancel
           </button>
@@ -194,18 +213,6 @@ export default function WeeklyHoursCard({
             {saving ? "Saving..." : "Save"}
           </button>
         </div>
-      ) : loading ? (
-        <Skeleton className="h-9 w-16 rounded-lg self-end" />
-      ) : (
-        weeklyHours.length > 0 && (
-          <button
-            type="button"
-            onClick={handleEdit}
-            className="btn-outline text-sm self-end"
-          >
-            Edit
-          </button>
-        )
       )}
     </div>
   );

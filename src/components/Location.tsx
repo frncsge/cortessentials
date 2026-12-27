@@ -1,4 +1,5 @@
 import SectionHeading from "./SectionHeading";
+import { MAP_EMBED_URL } from "../constants/links";
 
 function Location() {
   return (
@@ -10,10 +11,10 @@ function Location() {
         }
       />
 
-      <div className="px-page">
-        <div className="w-full h-96 border overflow-hidden">
+      <div className="max-w-7xl mx-auto px-page">
+        <div className="w-full h-96 rounded-xl border border-border-default shadow-sm overflow-hidden bg-surface-subtle">
           <iframe
-            src="https://maps.google.com/maps?q=9.806679,124.163652&t=h&z=19&output=embed"
+            src={MAP_EMBED_URL}
             className="w-full h-full border-0"
             allowFullScreen
             loading="lazy"

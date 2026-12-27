@@ -1,18 +1,21 @@
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Calendar from "../../components/Calendar";
-import WeeklyHoursCard from "../../components/WeeklyHoursCard";
-import DateOverrideCard, {
+import DayScheduleCard, {
   type DateOverridePayload,
-} from "../../components/DateOverrideCard";
+} from "../../components/DayScheduleCard";
+import ScheduleDateToolbar from "../../components/ScheduleDateToolbar";
+import SegmentedTabs from "../../components/SegmentedTabs";
+import WeeklyHoursCard from "../../components/WeeklyHoursCard";
 import BlockedTimesCard, {
   type BlockedTimePayload,
 } from "../../components/BlockedTimesCard";
 import { useCalendar } from "../../hooks/useCalendar";
 import { supabase } from "../../lib/supabase";
 import {
-  formatDisplayDate,
   getMonthKey,
   getMonthRange,
+  getMonthStart,
   toDateString,
 } from "../../utils/date";
 import type {
@@ -26,14 +29,100 @@ type MonthScheduleData = {
   blockedTimes: BlockedTime[];
 };
 
+type ScheduleTab = "calendar" | "weekly";
+
+const SCHEDULE_TABS = [
+  { value: "calendar", label: "Calendar" },
+  { value: "weekly", label: "Weekly schedule" },
+] as const;
+
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
 const WEEKLY_HOURS_QUERY_KEY = ["admin", "weekly_hours"] as const;
+
+async function fetchMonthSchedule(monthDate: Date): Promise<MonthScheduleData> {
+  const { firstDay, lastDay } = getMonthRange(monthDate);
+
+  const [overridesRes, blockRes] = await Promise.all([
+    supabase
+      .from("date_overrides")
+      .select("*")
+      .gte("override_date", firstDay)
+      .lte("override_date", lastDay),
+    supabase
+      .from("blocked_times")
+      .select("*")
+      .gte("block_date", firstDay)
+      .lte("block_date", lastDay)
+      .order("start_time", { ascending: true }),
+  ]);
+
+  if (overridesRes.error) throw overridesRes.error;
+  if (blockRes.error) throw blockRes.error;
+
+  return {
+    dateOverrides: overridesRes.data ?? [],
+    blockedTimes: blockRes.data ?? [],
+  };
+}
 
 export default function AdminSchedule() {
   const queryClient = useQueryClient();
-  const { currentMonth, selectedDate, setSelectedDate, handleMonthChange } =
-    useCalendar();
-  const monthKey = getMonthKey(currentMonth);
-  const monthScheduleKey = ["admin", "schedule", monthKey] as const;
+  const [activeTab, setActiveTab] = useState<ScheduleTab>("calendar");
+  const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
+  const [isMobileCalendarOpen, setIsMobileCalendarOpen] = useState(false);
+  const [timelineShakeKey, setTimelineShakeKey] = useState(0);
+  const [todayStr] = useState(() => toDateString(new Date()));
+  const {
+    currentMonth,
+    selectedDate,
+    setCurrentMonth,
+    setSelectedDate,
+    jumpToDate,
+  } = useCalendar();
+  const calendarMonthKey = getMonthKey(currentMonth);
+  const selectedMonthKey = selectedDate.slice(0, 7);
+  const calendarMonthScheduleKey = [
+    "admin",
+    "schedule",
+    calendarMonthKey,
+  ] as const;
+  const selectedMonthScheduleKey = [
+    "admin",
+    "schedule",
+    selectedMonthKey,
+  ] as const;
+
+  const handleTabChange = (nextTab: ScheduleTab) => {
+    setActiveTab(nextTab);
+    if (nextTab !== "calendar") {
+      setIsMobileCalendarOpen(false);
+    }
+  };
+
+  const handleStepDay = (delta: number) => {
+    const [year, month, day] = selectedDate.split("-").map(Number);
+    jumpToDate(toDateString(new Date(year, month - 1, day + delta)));
+  };
+
+  const handleJumpToday = () => {
+    if (
+      selectedDate === todayStr &&
+      calendarMonthKey === todayStr.slice(0, 7)
+    ) {
+      setTimelineShakeKey((prev) => prev + 1);
+    } else {
+      jumpToDate(todayStr);
+    }
+  };
 
   // Fetch & cache weekly hours
   const { data: weeklyHours = [], isLoading: loadingWeekly } = useQuery({
@@ -50,39 +139,25 @@ export default function AdminSchedule() {
     staleTime: 1000 * 60 * 10,
   });
 
-  // Fetch & cache date overrides and blocked times per month
-  const { data: monthSchedule, isLoading: loading } = useQuery({
-    queryKey: monthScheduleKey,
-    queryFn: async (): Promise<MonthScheduleData> => {
-      const { firstDay, lastDay } = getMonthRange(currentMonth);
-
-      const [overridesRes, blockRes] = await Promise.all([
-        supabase
-          .from("date_overrides")
-          .select("*")
-          .gte("override_date", firstDay)
-          .lte("override_date", lastDay),
-        supabase
-          .from("blocked_times")
-          .select("*")
-          .gte("block_date", firstDay)
-          .lte("block_date", lastDay)
-          .order("start_time", { ascending: true }),
-      ]);
-
-      if (overridesRes.error) throw overridesRes.error;
-      if (blockRes.error) throw blockRes.error;
-
-      return {
-        dateOverrides: overridesRes.data ?? [],
-        blockedTimes: blockRes.data ?? [],
-      };
-    },
+  // Fetch & cache visible calendar month (for dots & closed-day styling)
+  const { data: calendarMonthSchedule } = useQuery({
+    queryKey: calendarMonthScheduleKey,
+    queryFn: () => fetchMonthSchedule(currentMonth),
     staleTime: 1000 * 60 * 5,
   });
 
-  const dateOverrides = monthSchedule?.dateOverrides ?? [];
-  const blockedTimes = monthSchedule?.blockedTimes ?? [];
+  // Fetch & cache selected date's month (deduplicated by React Query when same month)
+  const { data: selectedMonthSchedule, isLoading: loadingSelectedMonth } =
+    useQuery({
+      queryKey: selectedMonthScheduleKey,
+      queryFn: () => fetchMonthSchedule(getMonthStart(selectedDate)),
+      staleTime: 1000 * 60 * 5,
+    });
+
+  const calendarOverrides = calendarMonthSchedule?.dateOverrides ?? [];
+  const calendarBlockedTimes = calendarMonthSchedule?.blockedTimes ?? [];
+  const selectedMonthOverrides = selectedMonthSchedule?.dateOverrides ?? [];
+  const selectedMonthBlockedTimes = selectedMonthSchedule?.blockedTimes ?? [];
 
   const handleSaveWeeklyHours = async (updated: WeeklyHour[]) => {
     const { error } = await supabase
@@ -105,15 +180,18 @@ export default function AdminSchedule() {
       .single();
 
     if (!error && data) {
-      queryClient.setQueryData<MonthScheduleData>(monthScheduleKey, (prev) => ({
-        dateOverrides: [
-          ...(prev?.dateOverrides ?? []).filter(
-            (o) => o.override_date !== selectedDate,
-          ),
-          data,
-        ],
-        blockedTimes: prev?.blockedTimes ?? [],
-      }));
+      queryClient.setQueryData<MonthScheduleData>(
+        selectedMonthScheduleKey,
+        (prev) => ({
+          dateOverrides: [
+            ...(prev?.dateOverrides ?? []).filter(
+              (o) => o.override_date !== selectedDate,
+            ),
+            data,
+          ],
+          blockedTimes: prev?.blockedTimes ?? [],
+        }),
+      );
     }
   };
 
@@ -124,12 +202,15 @@ export default function AdminSchedule() {
       .eq("override_date", selectedDate);
 
     if (!error) {
-      queryClient.setQueryData<MonthScheduleData>(monthScheduleKey, (prev) => ({
-        dateOverrides: (prev?.dateOverrides ?? []).filter(
-          (o) => o.override_date !== selectedDate,
-        ),
-        blockedTimes: prev?.blockedTimes ?? [],
-      }));
+      queryClient.setQueryData<MonthScheduleData>(
+        selectedMonthScheduleKey,
+        (prev) => ({
+          dateOverrides: (prev?.dateOverrides ?? []).filter(
+            (o) => o.override_date !== selectedDate,
+          ),
+          blockedTimes: prev?.blockedTimes ?? [],
+        }),
+      );
     }
   };
 
@@ -141,12 +222,15 @@ export default function AdminSchedule() {
       .single();
 
     if (!error && data) {
-      queryClient.setQueryData<MonthScheduleData>(monthScheduleKey, (prev) => ({
-        dateOverrides: prev?.dateOverrides ?? [],
-        blockedTimes: [...(prev?.blockedTimes ?? []), data].sort((a, b) =>
-          a.start_time.localeCompare(b.start_time),
-        ),
-      }));
+      queryClient.setQueryData<MonthScheduleData>(
+        selectedMonthScheduleKey,
+        (prev) => ({
+          dateOverrides: prev?.dateOverrides ?? [],
+          blockedTimes: [...(prev?.blockedTimes ?? []), data].sort((a, b) =>
+            a.start_time.localeCompare(b.start_time),
+          ),
+        }),
+      );
     }
   };
 
@@ -157,10 +241,13 @@ export default function AdminSchedule() {
       .eq("id", id);
 
     if (!error) {
-      queryClient.setQueryData<MonthScheduleData>(monthScheduleKey, (prev) => ({
-        dateOverrides: prev?.dateOverrides ?? [],
-        blockedTimes: (prev?.blockedTimes ?? []).filter((b) => b.id !== id),
-      }));
+      queryClient.setQueryData<MonthScheduleData>(
+        selectedMonthScheduleKey,
+        (prev) => ({
+          dateOverrides: prev?.dateOverrides ?? [],
+          blockedTimes: (prev?.blockedTimes ?? []).filter((b) => b.id !== id),
+        }),
+      );
     }
   };
 
@@ -175,12 +262,17 @@ export default function AdminSchedule() {
   const selectedWeeklyHour = weeklyHours.find(
     (w) => w.day_of_week === selectedDayOfWeek,
   );
-  const selectedOverride = dateOverrides.find(
+  const selectedOverride = selectedMonthOverrides.find(
     (o) => o.override_date === selectedDate,
   );
-  const selectedBlockedTimes = blockedTimes.filter(
+  const selectedBlockedTimes = selectedMonthBlockedTimes.filter(
     (b) => b.block_date === selectedDate,
   );
+  const resolvedActiveBlockId = selectedBlockedTimes.some(
+    (b) => b.id === activeBlockId,
+  )
+    ? activeBlockId
+    : null;
 
   const effectiveOpenTime = selectedOverride
     ? selectedOverride.is_closed
@@ -199,8 +291,8 @@ export default function AdminSchedule() {
       : null;
 
   const datesWithCustomSchedule = new Set([
-    ...dateOverrides.map((o) => o.override_date),
-    ...blockedTimes.map((b) => b.block_date),
+    ...calendarOverrides.map((o) => o.override_date),
+    ...calendarBlockedTimes.map((b) => b.block_date),
   ]);
 
   const closedDates = new Set<string>();
@@ -212,7 +304,9 @@ export default function AdminSchedule() {
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(calYear, calMonth, day);
       const dateStr = toDateString(date);
-      const override = dateOverrides.find((o) => o.override_date === dateStr);
+      const override = calendarOverrides.find(
+        (o) => o.override_date === dateStr,
+      );
 
       const isClosed = override
         ? override.is_closed
@@ -226,52 +320,86 @@ export default function AdminSchedule() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-heading">Schedule</h1>
-
-      <WeeklyHoursCard
-        weeklyHours={weeklyHours}
-        loading={loadingWeekly}
-        onSave={handleSaveWeeklyHours}
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
-        <Calendar
-          currentMonth={currentMonth}
-          selectedDate={selectedDate}
-          onMonthChange={handleMonthChange}
-          onSelectDate={setSelectedDate}
-          highlightedDates={datesWithCustomSchedule}
-          mutedDates={closedDates}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="admin-heading">Schedule</h1>
+        <SegmentedTabs
+          ariaLabel="Schedule view"
+          options={SCHEDULE_TABS}
+          value={activeTab}
+          onChange={handleTabChange}
         />
-
-        <section className="space-y-4">
-          <h2 className="font-display text-subheading">
-            {formatDisplayDate(selectedDate)}
-          </h2>
-
-          <DateOverrideCard
-            key={selectedDate}
-            weeklyHour={selectedWeeklyHour}
-            override={selectedOverride}
-            loading={loading || loadingWeekly}
-            onSave={handleSaveOverride}
-            onReset={handleResetOverride}
-          />
-
-          {(!closedDates.has(selectedDate) ||
-            selectedBlockedTimes.length > 0) && (
-            <BlockedTimesCard
-              key={`blocks-${selectedDate}`}
-              blockedTimes={selectedBlockedTimes}
-              openTime={effectiveOpenTime}
-              closeTime={effectiveCloseTime}
-              loading={loading}
-              onAdd={handleAddBlockedTime}
-              onDelete={handleDeleteBlockedTime}
-            />
-          )}
-        </section>
       </div>
+
+      {activeTab === "calendar" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start">
+          {/* Desktop sticky inline calendar */}
+          <div className="hidden lg:block lg:sticky lg:top-10">
+            <Calendar
+              currentMonth={currentMonth}
+              selectedDate={selectedDate}
+              onMonthChange={setCurrentMonth}
+              onSelectDate={setSelectedDate}
+              highlightedDates={datesWithCustomSchedule}
+              mutedDates={closedDates}
+            />
+          </div>
+
+          <section aria-label="Selected day schedule" className="space-y-4">
+            <ScheduleDateToolbar
+              selectedDate={selectedDate}
+              todayStr={todayStr}
+              currentMonth={currentMonth}
+              highlightedDates={datesWithCustomSchedule}
+              mutedDates={closedDates}
+              isCalendarOpen={isMobileCalendarOpen}
+              onCalendarOpenChange={setIsMobileCalendarOpen}
+              onSelectDate={setSelectedDate}
+              onMonthChange={setCurrentMonth}
+              onStepDay={handleStepDay}
+              onJumpToday={handleJumpToday}
+            />
+
+            <DayScheduleCard
+              key={selectedDate}
+              selectedDate={selectedDate}
+              isToday={selectedDate === todayStr}
+              weekdayName={WEEKDAY_NAMES[selectedDayOfWeek]}
+              weeklyHour={selectedWeeklyHour}
+              override={selectedOverride}
+              blockedTimes={selectedBlockedTimes}
+              activeBlockId={resolvedActiveBlockId}
+              onActiveBlockChange={setActiveBlockId}
+              shakeKey={timelineShakeKey}
+              loading={loadingSelectedMonth || loadingWeekly}
+              onSave={handleSaveOverride}
+              onReset={handleResetOverride}
+            />
+
+            {((effectiveOpenTime && effectiveCloseTime) ||
+              selectedBlockedTimes.length > 0) && (
+              <BlockedTimesCard
+                key={`blocks-${selectedDate}`}
+                blockedTimes={selectedBlockedTimes}
+                openTime={effectiveOpenTime}
+                closeTime={effectiveCloseTime}
+                activeBlockId={resolvedActiveBlockId}
+                onActiveBlockChange={setActiveBlockId}
+                loading={loadingSelectedMonth}
+                onAdd={handleAddBlockedTime}
+                onDelete={handleDeleteBlockedTime}
+              />
+            )}
+          </section>
+        </div>
+      ) : (
+        <div className="max-w-2xl">
+          <WeeklyHoursCard
+            weeklyHours={weeklyHours}
+            loading={loadingWeekly}
+            onSave={handleSaveWeeklyHours}
+          />
+        </div>
+      )}
     </div>
   );
 }
