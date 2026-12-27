@@ -24,7 +24,9 @@ type PopoverPanelProps = {
   anchorRef: RefObject<HTMLElement | null>;
   panelRef?: RefObject<HTMLDivElement | null>;
   ariaLabel: string;
+  role?: "dialog" | "menu";
   align?: "left" | "right";
+  width?: number;
   className?: string;
   children: ReactNode;
 };
@@ -38,6 +40,7 @@ function computePosition(
   anchorEl: HTMLElement,
   panelEl: HTMLElement | null,
   align: "left" | "right",
+  explicitWidth?: number,
 ): PopoverPosition {
   const anchorRect = anchorEl.getBoundingClientRect();
   const vw = window.innerWidth;
@@ -45,9 +48,11 @@ function computePosition(
 
   const maxAvailableWidth = Math.max(0, vw - VIEWPORT_MARGIN * 2);
   const width =
-    vw < DESKTOP_BREAKPOINT
-      ? Math.min(anchorRect.width, maxAvailableWidth)
-      : Math.min(DESKTOP_WIDTH, maxAvailableWidth);
+    explicitWidth !== undefined
+      ? Math.min(explicitWidth, maxAvailableWidth)
+      : vw < DESKTOP_BREAKPOINT
+        ? Math.min(anchorRect.width, maxAvailableWidth)
+        : Math.min(DESKTOP_WIDTH, maxAvailableWidth);
 
   const rawLeft =
     align === "left" ? anchorRect.left : anchorRect.right - width;
@@ -77,12 +82,50 @@ function computePosition(
   };
 }
 
+type PopoverFooterProps = {
+  actionLabel: string;
+  onAction: () => void;
+  actionDisabled?: boolean;
+  doneLabel?: string;
+  onDone: () => void;
+};
+
+export function PopoverFooter({
+  actionLabel,
+  onAction,
+  actionDisabled = false,
+  doneLabel = "Done",
+  onDone,
+}: PopoverFooterProps) {
+  return (
+    <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
+      <button
+        type="button"
+        onClick={onAction}
+        disabled={actionDisabled}
+        className="text-xs font-medium text-muted hover:text-dark disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+      >
+        {actionLabel}
+      </button>
+      <button
+        type="button"
+        onClick={onDone}
+        className="text-xs font-medium text-dark hover:underline cursor-pointer"
+      >
+        {doneLabel}
+      </button>
+    </div>
+  );
+}
+
 export default function PopoverPanel({
   isOpen,
   anchorRef,
   panelRef,
   ariaLabel,
+  role = "dialog",
   align = "right",
+  width,
   className = "",
   children,
 }: PopoverPanelProps) {
@@ -104,7 +147,12 @@ export default function PopoverPanel({
     const anchorEl = anchorRef.current;
     if (!anchorEl) return;
 
-    const next = computePosition(anchorEl, internalPanelRef.current, align);
+    const next = computePosition(
+      anchorEl,
+      internalPanelRef.current,
+      align,
+      width,
+    );
     setPosition((prev) => {
       if (
         prev &&
@@ -118,7 +166,7 @@ export default function PopoverPanel({
       }
       return next;
     });
-  }, [anchorRef, align]);
+  }, [anchorRef, align, width]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -160,7 +208,7 @@ export default function PopoverPanel({
       {isOpen && (
         <motion.div
           ref={setRefs}
-          role="dialog"
+          role={role}
           aria-label={ariaLabel}
           initial={
             prefersReducedMotion

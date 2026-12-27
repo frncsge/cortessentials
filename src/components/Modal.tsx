@@ -2,7 +2,7 @@ import { useEffect, useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LuX } from "react-icons/lu";
 
-type ModalSize = "md" | "lg";
+type ModalSize = "sm" | "md" | "lg";
 
 type ModalProps = {
   isOpen: boolean;
@@ -19,6 +19,7 @@ type ModalSectionProps = {
 };
 
 const sizeClasses: Record<ModalSize, string> = {
+  sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-lg",
 };

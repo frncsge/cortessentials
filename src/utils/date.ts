@@ -57,3 +57,16 @@ export function formatShortDisplayDate(dateStr: string): string {
     year: "numeric",
   });
 }
+
+export function formatToolbarDate(
+  dateStr: string,
+  includeYear = false,
+): string {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
+  });
+}

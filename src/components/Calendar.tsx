@@ -13,7 +13,15 @@ type CalendarProps = {
   embedded?: boolean;
 };
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = [
+  { key: "sun", label: "S", full: "Sunday" },
+  { key: "mon", label: "M", full: "Monday" },
+  { key: "tue", label: "T", full: "Tuesday" },
+  { key: "wed", label: "W", full: "Wednesday" },
+  { key: "thu", label: "T", full: "Thursday" },
+  { key: "fri", label: "F", full: "Friday" },
+  { key: "sat", label: "S", full: "Saturday" },
+] as const;
 
 export default function Calendar({
   currentMonth,
@@ -45,43 +53,47 @@ export default function Calendar({
   return (
     <div
       className={
-        embedded ? "w-full" : "card p-5 sm:p-6 w-full border-border-default"
+        embedded ? "w-full" : "card p-4 w-full border-border-default"
       }
     >
       {/* calendar's header */}
-      <div className="flex items-center mb-4 gap-2 justify-between">
-        <h2 className="ui-subheading">{monthLabel}</h2>
+      <div className="flex items-center mb-3 gap-2 justify-between">
+        <h2 className="text-sm font-semibold tracking-tight text-dark">
+          {monthLabel}
+        </h2>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             aria-label="Previous month"
             disabled={isPrevMonthDisabled}
-            className="p-2 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
+            className="p-1.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
             onClick={() => onMonthChange(new Date(year, month - 1, 1))}
           >
-            <LuChevronLeft size={18} />
+            <LuChevronLeft size={16} />
           </button>
           <button
             type="button"
             aria-label="Next month"
-            className="p-2 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
+            className="p-1.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
             onClick={() => onMonthChange(new Date(year, month + 1, 1))}
           >
-            <LuChevronRight size={18} />
+            <LuChevronRight size={16} />
           </button>
         </div>
       </div>
 
       {/* calendar's weekday labels */}
-      <div className="grid grid-cols-7 text-center text-xs font-medium text-muted mb-2">
+      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-muted mb-1.5">
         {WEEKDAYS.map((day) => (
-          <div key={day}>{day}</div>
+          <div key={day.key} aria-label={day.full}>
+            {day.label}
+          </div>
         ))}
       </div>
 
       {/* Days of the calendar */}
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-0.5">
         {Array.from({ length: startDayOfWeek }).map((_, index) => (
           <div key={`empty-${index}`} />
         ))}
@@ -101,21 +113,25 @@ export default function Calendar({
                 type="button"
                 disabled={isDisabled}
                 onClick={() => onSelectDate(dateStr)}
-                className={`relative aspect-square rounded-lg flex flex-col items-center justify-center text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-1 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                className={`relative h-8 w-full rounded-lg flex flex-col items-center justify-center text-[13px] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-1 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
                   isDisabled
                     ? "text-muted/40 cursor-not-allowed"
                     : isSelected
                       ? "bg-dark text-light font-medium cursor-pointer active:scale-[0.95]"
                       : isToday
-                        ? `border border-dark font-medium cursor-pointer active:scale-[0.95] ${isMuted ? "text-muted" : "text-dark"}`
+                        ? `border border-dark font-medium cursor-pointer active:scale-[0.95] hover:bg-hover-subtle ${
+                            isMuted
+                              ? "text-muted/50 hover:text-dark"
+                              : "text-dark"
+                          }`
                         : isMuted
-                          ? "text-muted hover:bg-hover-subtle cursor-pointer active:scale-[0.95]"
+                          ? "text-muted/50 hover:bg-hover-subtle hover:text-dark cursor-pointer active:scale-[0.95]"
                           : "text-dark hover:bg-hover-subtle cursor-pointer active:scale-[0.95]"
                 }`}
               >
                 <span>{day}</span>
                 <span
-                  className={`absolute bottom-1.5 w-1 h-1 rounded-full mt-0.5 ${
+                  className={`absolute bottom-1 w-1 h-1 rounded-full ${
                     isHighlighted
                       ? isSelected
                         ? "bg-light"

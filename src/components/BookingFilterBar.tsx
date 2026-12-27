@@ -9,7 +9,7 @@ import {
 } from "../utils/date";
 import Calendar from "./Calendar";
 import FilterChip from "./FilterChip";
-import PopoverPanel from "./PopoverPanel";
+import PopoverPanel, { PopoverFooter } from "./PopoverPanel";
 import TogglePill from "./TogglePill";
 
 export type FilterServiceOption = {
@@ -193,6 +193,7 @@ export default function BookingFilterBar({
           anchorRef={barRowRef}
           panelRef={calendarPopoverRef}
           ariaLabel="Filter by date"
+          width={260}
           className="space-y-3"
         >
           <Calendar
@@ -207,25 +208,14 @@ export default function BookingFilterBar({
             highlightedDates={calendarHighlightedDates}
           />
 
-          <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
-            <button
-              type="button"
-              onClick={() => {
-                onClearDate();
-                setOpenPopover(null);
-              }}
-              className="text-xs font-medium text-muted hover:text-dark cursor-pointer transition"
-            >
-              {selectedDate ? "Reset to today" : "Jump to today"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpenPopover(null)}
-              className="text-xs font-medium text-dark hover:underline cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
+          <PopoverFooter
+            actionLabel={selectedDate ? "Reset to today" : "Jump to today"}
+            onAction={() => {
+              onClearDate();
+              setOpenPopover(null);
+            }}
+            onDone={() => setOpenPopover(null)}
+          />
         </PopoverPanel>
 
         {/* Anchored filter popover */}
@@ -273,23 +263,12 @@ export default function BookingFilterBar({
           </div>
 
           {/* Popover footer */}
-          <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
-            <button
-              type="button"
-              onClick={onResetFilters}
-              disabled={activeFilterCount === 0}
-              className="text-xs font-medium text-muted hover:text-dark disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
-            >
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpenPopover(null)}
-              className="text-xs font-medium text-dark hover:underline cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
+          <PopoverFooter
+            actionLabel="Reset"
+            onAction={onResetFilters}
+            actionDisabled={activeFilterCount === 0}
+            onDone={() => setOpenPopover(null)}
+          />
         </PopoverPanel>
       </div>
 

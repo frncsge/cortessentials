@@ -1,11 +1,11 @@
 import {
-  useEffect,
   useImperativeHandle,
   useRef,
   type ComponentPropsWithRef,
   type ReactNode,
   type Ref,
 } from "react";
+import { useShake } from "../hooks/useShake";
 
 type BaseFieldProps = {
   id: string;
@@ -25,26 +25,6 @@ export type FormInputProps = BaseFieldProps &
 export type FormTextareaProps = BaseFieldProps &
   Omit<ComponentPropsWithRef<"textarea">, "id">;
 
-function useShakeTarget<T extends HTMLElement>(
-  isInvalid: boolean,
-  shakeKey?: number,
-) {
-  const targetRef = useRef<T | null>(null);
-
-  useEffect(() => {
-    const el = targetRef.current;
-    if (!el) return;
-
-    el.classList.remove("animate-input-shake");
-    if (!isInvalid || !shakeKey) return;
-
-    void el.offsetWidth;
-    el.classList.add("animate-input-shake");
-  }, [isInvalid, shakeKey]);
-
-  return targetRef;
-}
-
 export function FormInput({
   id,
   label,
@@ -61,13 +41,13 @@ export function FormInput({
 }: FormInputProps) {
   const isInvalid = Boolean(error) || Boolean(hasError);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const wrapperShakeRef = useShakeTarget<HTMLDivElement>(
+  const wrapperShakeRef = useShake<HTMLDivElement>(
+    shakeKey,
     Boolean(endAdornment) && isInvalid,
-    shakeKey,
   );
-  const inputShakeRef = useShakeTarget<HTMLInputElement>(
-    !endAdornment && isInvalid,
+  const inputShakeRef = useShake<HTMLInputElement>(
     shakeKey,
+    !endAdornment && isInvalid,
   );
 
   useImperativeHandle(ref as Ref<HTMLInputElement>, () =>
@@ -152,10 +132,7 @@ export function FormTextarea({
   ...textareaProps
 }: FormTextareaProps) {
   const isInvalid = Boolean(error) || Boolean(hasError);
-  const textareaShakeRef = useShakeTarget<HTMLTextAreaElement>(
-    isInvalid,
-    shakeKey,
-  );
+  const textareaShakeRef = useShake<HTMLTextAreaElement>(shakeKey, isInvalid);
 
   useImperativeHandle(
     ref as Ref<HTMLTextAreaElement>,

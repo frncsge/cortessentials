@@ -382,6 +382,7 @@ export default function EditBookingForm({
                 panelRef={datePopoverRef}
                 ariaLabel="Choose booking date"
                 align="left"
+                width={260}
               >
                 <Calendar
                   embedded
