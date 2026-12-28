@@ -64,7 +64,7 @@ export default function ScheduleDateToolbar({
         <button
           type="button"
           onClick={handleTodayClick}
-          className="btn-outline h-9 px-3! py-0! text-xs shrink-0"
+          className="btn-outline px-3! text-xs shrink-0"
         >
           Today
         </button>
@@ -103,7 +103,7 @@ export default function ScheduleDateToolbar({
         aria-label="Choose schedule date"
         aria-expanded={isCalendarOpen}
         aria-haspopup="dialog"
-        className={`btn-outline lg:hidden! h-9 w-9 p-0! shrink-0 ${
+        className={`btn-outline lg:hidden! w-9 p-0! shrink-0 ${
           isCalendarOpen ? "border-dark! ring-2 ring-dark/10" : ""
         }`}
       >

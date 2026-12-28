@@ -6,6 +6,11 @@ export function toDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function addDays(dateStr: string, days: number): string {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return toDateString(new Date(year, month - 1, day + days));
+}
+
 export function getMonthKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -40,11 +45,15 @@ export function formatDisplayDate(dateStr: string) {
   });
 }
 
-export function formatCompactDate(dateStr: string): string {
+export function formatCompactDate(
+  dateStr: string,
+  includeYear = false,
+): string {
   const [year, month, day] = dateStr.split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
   });
 }
 

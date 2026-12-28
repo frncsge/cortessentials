@@ -45,7 +45,7 @@ export function ModalFooter({
 }: ModalFooterProps) {
   return (
     <div
-      className={`px-6 py-4 border-t border-border-subtle bg-canvas shrink-0 flex items-center gap-4 ${
+      className={`px-6 py-4 border-t border-border-subtle shrink-0 flex items-center gap-4 ${
         align === "end" ? "justify-end" : "justify-between"
       } ${className}`.trim()}
     >

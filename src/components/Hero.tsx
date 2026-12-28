@@ -39,7 +39,7 @@ function Hero() {
             <motion.div {...fadeUp(0.16)} className="pt-2">
               <Link
                 to={BOOKING_URL}
-                className="btn-primary min-h-11 px-6 text-sm"
+                className="btn-primary px-6 text-sm"
               >
                 Book now
               </Link>

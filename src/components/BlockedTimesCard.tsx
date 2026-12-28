@@ -1,8 +1,89 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { LuTrash2 } from "react-icons/lu";
+import { getBlockColorSwatch } from "../constants/blockColors";
 import type { BlockedTime } from "../types/scheduleType";
-import { formatTime } from "../utils/time";
+import { formatShortDisplayDate } from "../utils/date";
+import { formatTime, minutesToTime, timeToMinutes } from "../utils/time";
+import { FormInput, FormTextarea } from "./FormField";
+import Modal, { ModalBody, ModalFooter } from "./Modal";
 import { Skeleton } from "./Skeleton";
+
+const PREFERRED_START_MIN = 12 * 60; // 12:00 PM
+const PREFERRED_END_MIN = 13 * 60; // 1:00 PM
+const DEFAULT_START_TIME = minutesToTime(PREFERRED_START_MIN);
+const DEFAULT_END_TIME = minutesToTime(PREFERRED_END_MIN);
+const DEFAULT_BLOCK_DURATION = 60;
+
+function findOverlappingBlock(
+  startMin: number,
+  endMin: number,
+  blockedTimes: BlockedTime[],
+): BlockedTime | null {
+  return (
+    blockedTimes.find((block) => {
+      const existingStart = timeToMinutes(block.start_time);
+      const existingEnd = timeToMinutes(block.end_time);
+      return startMin < existingEnd && endMin > existingStart;
+    }) ?? null
+  );
+}
+
+function getDefaultBlockRange(
+  openTime: string | null,
+  closeTime: string | null,
+  blockedTimes: BlockedTime[],
+): { start: string; end: string } {
+  if (!openTime || !closeTime) {
+    return { start: DEFAULT_START_TIME, end: DEFAULT_END_TIME };
+  }
+
+  const openMin = timeToMinutes(openTime);
+  const closeMin = timeToMinutes(closeTime);
+  if (closeMin <= openMin) {
+    return { start: DEFAULT_START_TIME, end: DEFAULT_END_TIME };
+  }
+
+  if (
+    PREFERRED_START_MIN >= openMin &&
+    PREFERRED_END_MIN <= closeMin &&
+    !findOverlappingBlock(PREFERRED_START_MIN, PREFERRED_END_MIN, blockedTimes)
+  ) {
+    return { start: DEFAULT_START_TIME, end: DEFAULT_END_TIME };
+  }
+
+  const clampedBlocks = blockedTimes
+    .map((block) => ({
+      start: Math.max(openMin, timeToMinutes(block.start_time)),
+      end: Math.min(closeMin, timeToMinutes(block.end_time)),
+    }))
+    .filter((block) => block.end > block.start)
+    .sort((a, b) => a.start - b.start);
+
+  let cursor = openMin;
+  for (const block of clampedBlocks) {
+    if (block.start > cursor) {
+      return {
+        start: minutesToTime(cursor),
+        end: minutesToTime(
+          Math.min(block.start, cursor + DEFAULT_BLOCK_DURATION),
+        ),
+      };
+    }
+    cursor = Math.max(cursor, block.end);
+  }
+
+  if (cursor < closeMin) {
+    return {
+      start: minutesToTime(cursor),
+      end: minutesToTime(Math.min(closeMin, cursor + DEFAULT_BLOCK_DURATION)),
+    };
+  }
+
+  return {
+    start: minutesToTime(openMin),
+    end: minutesToTime(Math.min(closeMin, openMin + DEFAULT_BLOCK_DURATION)),
+  };
+}
 
 export type BlockedTimePayload = {
   start_time: string;
@@ -11,6 +92,7 @@ export type BlockedTimePayload = {
 };
 
 type BlockedTimesCardProps = {
+  selectedDate: string;
   blockedTimes: BlockedTime[];
   openTime: string | null;
   closeTime: string | null;
@@ -22,6 +104,7 @@ type BlockedTimesCardProps = {
 };
 
 export default function BlockedTimesCard({
+  selectedDate,
   blockedTimes,
   openTime,
   closeTime,
@@ -32,55 +115,103 @@ export default function BlockedTimesCard({
   onDelete,
 }: BlockedTimesCardProps) {
   const [isAdding, setIsAdding] = useState(false);
-  const [startTime, setStartTime] = useState("12:00");
-  const [endTime, setEndTime] = useState("13:00");
+  const [startTime, setStartTime] = useState(DEFAULT_START_TIME);
+  const [endTime, setEndTime] = useState(DEFAULT_END_TIME);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [modalShakeKey, setModalShakeKey] = useState(0);
 
   const handleOpenForm = () => {
-    setStartTime("12:00");
-    setEndTime("13:00");
+    const { start, end } = getDefaultBlockRange(
+      openTime,
+      closeTime,
+      blockedTimes,
+    );
+    setStartTime(start);
+    setEndTime(end);
     setReason("");
     setError(null);
     setIsAdding(true);
   };
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const handleCloseModal = () => {
+    if (saving) return;
+    setError(null);
+    setIsAdding(false);
+  };
+
+  const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (endTime <= startTime) {
-      setError("End time must be after start time.");
+    if (!startTime || !endTime) {
+      setError("Please enter both start and end times.");
+      setModalShakeKey((prev) => prev + 1);
       return;
     }
 
-    if (
-      openTime &&
-      closeTime &&
-      (startTime < openTime || endTime > closeTime)
-    ) {
+    const startMin = timeToMinutes(startTime);
+    const endMin = timeToMinutes(endTime);
+
+    if (endMin <= startMin) {
+      setError("End time must be after start time.");
+      setModalShakeKey((prev) => prev + 1);
+      return;
+    }
+
+    if (openTime && closeTime) {
+      const openMin = timeToMinutes(openTime);
+      const closeMin = timeToMinutes(closeTime);
+      if (startMin < openMin || endMin > closeMin) {
+        setError(
+          `Break must be within the scheduled hours (${formatTime(openTime)} – ${formatTime(closeTime)}).`,
+        );
+        setModalShakeKey((prev) => prev + 1);
+        return;
+      }
+    }
+
+    const conflict = findOverlappingBlock(startMin, endMin, blockedTimes);
+    if (conflict) {
+      const conflictStart = timeToMinutes(conflict.start_time);
+      const conflictEnd = timeToMinutes(conflict.end_time);
+      const rangeLabel = `${formatTime(conflict.start_time)} – ${formatTime(conflict.end_time)}`;
       setError(
-        `Blocked time must be within the scheduled hours (${formatTime(openTime)} – ${formatTime(closeTime)}).`,
+        conflictStart === startMin && conflictEnd === endMin
+          ? `This time range is already set as a break (${rangeLabel}).`
+          : `Overlaps with an existing break (${rangeLabel}).`,
       );
+      setModalShakeKey((prev) => prev + 1);
+      onActiveBlockChange?.(conflict.id);
       return;
     }
 
     setSaving(true);
     setError(null);
-    await onAdd({
-      start_time: startTime,
-      end_time: endTime,
-      reason: reason.trim() || null,
-    });
-    setSaving(false);
-    setIsAdding(false);
+    try {
+      await onAdd({
+        start_time: startTime,
+        end_time: endTime,
+        reason: reason.trim() || null,
+      });
+      setIsAdding(false);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to save break. Please try again.",
+      );
+      setModalShakeKey((prev) => prev + 1);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
     if (
       !window.confirm(
-        "Remove this blocked time? Clients will be able to book during this window again.",
+        "Remove this break? Clients will be able to book during this window again.",
       )
     ) {
       return;
@@ -98,90 +229,30 @@ export default function BlockedTimesCard({
     <div className="card p-5 sm:p-6 space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="font-medium mb-1">Blocked Times</h3>
+          <h3 className="font-medium mb-1">Breaks &amp; Time Off</h3>
           <p className="text-sm text-muted">
-            Block off breaks or errands during open hours.
+            Pause bookings for lunch, errands, or personal time.
           </p>
         </div>
 
-        {!isAdding && !loading && openTime && closeTime && (
+        {!loading && openTime && closeTime && (
           <button
             type="button"
             onClick={handleOpenForm}
             className="btn-outline text-sm shrink-0"
           >
-            + Add block
+            + Add break
           </button>
         )}
       </div>
-
-      {isAdding && (
-        <form onSubmit={handleAdd} noValidate className="space-y-3">
-          <div className="flex items-center gap-2 pt-3">
-            <input
-              type="time"
-              min={openTime ?? undefined}
-              max={closeTime ?? undefined}
-              value={startTime}
-              onChange={(e) => {
-                setStartTime(e.target.value);
-                setError(null);
-              }}
-              className="input-field w-auto text-sm py-1.5"
-            />
-            <span className="text-sm text-muted">to</span>
-            <input
-              type="time"
-              min={openTime ?? undefined}
-              max={closeTime ?? undefined}
-              value={endTime}
-              onChange={(e) => {
-                setEndTime(e.target.value);
-                setError(null);
-              }}
-              className="input-field w-auto text-sm py-1.5"
-            />
-          </div>
-
-          <textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Reason (optional, e.g. Lunch break)"
-            className="input-field text-sm py-2 resize-none"
-          />
-
-          {error && <p className="text-sm text-danger">{error}</p>}
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setIsAdding(false);
-              }}
-              disabled={saving}
-              className="btn-outline text-sm"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary text-sm"
-            >
-              {saving ? "Adding..." : "Save"}
-            </button>
-          </div>
-        </form>
-      )}
 
       {loading ? (
         <div
           className="divide-y divide-border-subtle"
           role="status"
-          aria-label="Loading blocked times"
+          aria-label="Loading breaks and time off"
         >
-          <span className="sr-only">Loading blocked times...</span>
+          <span className="sr-only">Loading breaks and time off...</span>
           {[1, 2].map((n) => (
             <div
               key={n}
@@ -197,15 +268,14 @@ export default function BlockedTimesCard({
           ))}
         </div>
       ) : blockedTimes.length === 0 ? (
-        !isAdding && (
-          <p className="pt-2 italic text-sm text-muted">
-            No blocked times for this day.
-          </p>
-        )
+        <p className="pt-2 italic text-sm text-muted">
+          No breaks or time off for this day.
+        </p>
       ) : (
         <div className="divide-y divide-border-subtle">
-          {blockedTimes.map((block) => {
+          {blockedTimes.map((block, index) => {
             const isActive = activeBlockId === block.id;
+            const swatch = getBlockColorSwatch(index);
 
             return (
               <div
@@ -215,25 +285,29 @@ export default function BlockedTimesCard({
                 onClick={() =>
                   onActiveBlockChange?.(isActive ? null : block.id)
                 }
-                className={`py-2.5 px-2.5 -mx-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${
-                  isActive
-                    ? "bg-surface-subtle ring-1 ring-inset ring-border-strong"
-                    : "hover:bg-hover-subtle"
+                className={`py-2.5 px-2.5 -mx-2.5 rounded-lg flex items-center justify-between gap-3 transition-colors duration-150 ease-out motion-reduce:transition-none ${
+                  isActive ? "bg-surface-subtle" : "hover:bg-hover-subtle"
                 }`}
               >
-                <div>
-                  <p className="text-sm font-medium tabular-nums">
-                    {formatTime(block.start_time)} –{" "}
-                    {formatTime(block.end_time)}
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-medium tabular-nums">
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full shrink-0 ${swatch.dot}`}
+                    />
+                    <span>
+                      {formatTime(block.start_time)} –{" "}
+                      {formatTime(block.end_time)}
+                    </span>
                   </p>
                   {block.reason && (
-                    <p className="text-sm text-muted">{block.reason}</p>
+                    <p className="text-sm text-muted pl-4">{block.reason}</p>
                   )}
                 </div>
 
                 <button
                   type="button"
-                  aria-label="Delete blocked time"
+                  aria-label="Delete break"
                   disabled={deletingId === block.id}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -248,6 +322,101 @@ export default function BlockedTimesCard({
           })}
         </div>
       )}
+
+      {/* Add Break Modal */}
+      <Modal
+        isOpen={isAdding}
+        onClose={handleCloseModal}
+        title="Add break"
+        subtitle={
+          <p className="text-sm text-muted">
+            {formatShortDisplayDate(selectedDate)}
+          </p>
+        }
+        size="sm"
+      >
+        <form
+          onSubmit={handleAdd}
+          noValidate
+          className="flex flex-col min-h-0 flex-1"
+        >
+          <ModalBody className="space-y-4">
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-3">
+                <FormInput
+                  id="break-start-time"
+                  label="Start time"
+                  type="time"
+                  min={openTime ?? undefined}
+                  max={closeTime ?? undefined}
+                  value={startTime}
+                  onChange={(e) => {
+                    setStartTime(e.target.value);
+                    setError(null);
+                  }}
+                  hasError={Boolean(error)}
+                  shakeKey={modalShakeKey}
+                  className="tabular-nums"
+                />
+                <FormInput
+                  id="break-end-time"
+                  label="End time"
+                  type="time"
+                  min={openTime ?? undefined}
+                  max={closeTime ?? undefined}
+                  value={endTime}
+                  onChange={(e) => {
+                    setEndTime(e.target.value);
+                    setError(null);
+                  }}
+                  hasError={Boolean(error)}
+                  shakeKey={modalShakeKey}
+                  className="tabular-nums"
+                />
+              </div>
+
+              {error && <p className="text-xs text-danger">{error}</p>}
+            </div>
+
+            <FormTextarea
+              id="break-reason"
+              label="Reason"
+              optional
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Lunch break, quick errand"
+            />
+
+            {openTime && closeTime && (
+              <p className="text-xs text-muted tabular-nums">
+                Scheduled hours: {formatTime(openTime)} –{" "}
+                {formatTime(closeTime)}
+              </p>
+            )}
+          </ModalBody>
+
+          <ModalFooter align="end">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCloseModal}
+                disabled={saving}
+                className="btn-outline text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary text-sm"
+              >
+                {saving ? "Adding..." : "Save break"}
+              </button>
+            </div>
+          </ModalFooter>
+        </form>
+      </Modal>
     </div>
   );
 }

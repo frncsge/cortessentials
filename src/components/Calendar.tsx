@@ -10,6 +10,7 @@ type CalendarProps = {
   mutedDates?: Set<string>;
   disabledDates?: Set<string>;
   disablePast?: boolean;
+  maxDate?: string | null;
   embedded?: boolean;
 };
 
@@ -32,6 +33,7 @@ export default function Calendar({
   mutedDates,
   disabledDates,
   disablePast = false,
+  maxDate = null,
   embedded = false,
 }: CalendarProps) {
   const year = currentMonth.getFullYear();
@@ -44,6 +46,12 @@ export default function Calendar({
     disablePast &&
     (year < today.getFullYear() ||
       (year === today.getFullYear() && month <= today.getMonth()));
+  const maxYear = maxDate ? Number(maxDate.slice(0, 4)) : null;
+  const maxMonth = maxDate ? Number(maxDate.slice(5, 7)) - 1 : null;
+  const isNextMonthDisabled =
+    maxYear !== null &&
+    maxMonth !== null &&
+    (year > maxYear || (year === maxYear && month >= maxMonth));
 
   const monthLabel = currentMonth.toLocaleDateString("en-US", {
     month: "long",
@@ -75,7 +83,8 @@ export default function Calendar({
           <button
             type="button"
             aria-label="Next month"
-            className="p-1.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
+            disabled={isNextMonthDisabled}
+            className="p-1.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
             onClick={() => onMonthChange(new Date(year, month + 1, 1))}
           >
             <LuChevronRight size={16} />
@@ -105,7 +114,9 @@ export default function Calendar({
             const isHighlighted = highlightedDates?.has(dateStr) ?? false;
             const isMuted = mutedDates?.has(dateStr) ?? false;
             const isPast = disablePast && dateStr < todayStr;
-            const isDisabled = isPast || (disabledDates?.has(dateStr) ?? false);
+            const isAfterMax = maxDate !== null && dateStr > maxDate;
+            const isDisabled =
+              isPast || isAfterMax || (disabledDates?.has(dateStr) ?? false);
 
             return (
               <button

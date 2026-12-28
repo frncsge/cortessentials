@@ -40,7 +40,9 @@ type TimeSlotPickerProps = {
   onSelectTime: (time: string) => void;
   loading: boolean;
   isClosed: boolean;
+  isOutOfWindow?: boolean;
   hasOpenDateInMonth: boolean;
+  canBrowseOtherMonths?: boolean;
   totalDuration: number;
 };
 
@@ -51,11 +53,17 @@ export default function TimeSlotPicker({
   onSelectTime,
   loading,
   isClosed,
+  isOutOfWindow = false,
   hasOpenDateInMonth,
+  canBrowseOtherMonths = true,
   totalDuration,
 }: TimeSlotPickerProps) {
   const showSlotCount =
-    !loading && hasOpenDateInMonth && !isClosed && availableSlots.length > 0;
+    !loading &&
+    hasOpenDateInMonth &&
+    !isClosed &&
+    !isOutOfWindow &&
+    availableSlots.length > 0;
   const periodGroups = groupSlotsByPeriod(availableSlots);
 
   return (
@@ -94,8 +102,22 @@ export default function TimeSlotPicker({
       ) : !hasOpenDateInMonth ? (
         <EmptyStateBox
           icon={<LuCalendarOff size={18} />}
-          title="No open dates this month"
-          description="Try checking another month on the calendar."
+          title={
+            canBrowseOtherMonths
+              ? "No open dates this month"
+              : "No open dates available"
+          }
+          description={
+            canBrowseOtherMonths
+              ? "Try checking another month on the calendar."
+              : "There are no open dates within the current booking window."
+          }
+        />
+      ) : isOutOfWindow ? (
+        <EmptyStateBox
+          icon={<LuCalendarOff size={18} />}
+          title="Outside booking window"
+          description="Pick an available date within the open booking window."
         />
       ) : isClosed ? (
         <EmptyStateBox

@@ -2,6 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 
 export const ADMIN_SESSION_KEYS = {
   bookingsFilters: "cortessentials:admin:bookings-filters",
+  scheduleCalendar: "cortessentials:admin:schedule-calendar",
 } as const;
 
 export function clearAdminSessionState(): void {

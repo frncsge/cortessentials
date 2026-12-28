@@ -6,63 +6,127 @@ export function Skeleton({ className = "" }: SkeletonProps) {
   return (
     <span
       aria-hidden="true"
-      className={`block rounded-md bg-skeleton motion-safe:animate-pulse ${className}`}
+      className={`block rounded-md skeleton-shimmer ${className}`}
     />
   );
 }
 
-export function BookingCardSkeleton() {
+type DetailCardSkeletonProps = {
+  rows?: number;
+  showFooter?: boolean;
+};
+
+export function DetailCardSkeleton({
+  rows = 3,
+  showFooter = true,
+}: DetailCardSkeletonProps) {
   return (
-    <div className="card p-5 space-y-6" aria-hidden="true">
-      {/* Row 1: time & status badge */}
-      <div className="flex items-center justify-between gap-2">
-        <Skeleton className="h-4 w-44" />
+    <div
+      className="card border border-border-default overflow-hidden"
+      aria-hidden="true"
+    >
+      {/* Header: title & status badge */}
+      <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2">
+        <Skeleton className="h-4 w-36" />
         <Skeleton className="h-6 w-20 rounded-full" />
       </div>
 
-      {/* Row 2: client details & price */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-2 flex-1 min-w-0">
-          <Skeleton className="h-4 w-36" />
-          <Skeleton className="h-3.5 w-48" />
-          <Skeleton className="h-3.5 w-56 max-w-full" />
-        </div>
-        <Skeleton className="h-5 w-14 shrink-0" />
+      {/* Key-value rows */}
+      <div className="divide-y divide-border-subtle">
+        {Array.from({ length: rows }, (_, index) => (
+          <div
+            key={index}
+            className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-center"
+          >
+            <Skeleton className="h-3.5 w-16" />
+            <Skeleton className="h-3.5 w-36 max-w-full" />
+          </div>
+        ))}
       </div>
 
-      {/* Row 3: action buttons */}
-      <div className="flex justify-end gap-2 pt-2">
-        <Skeleton className="h-7 w-12 rounded-lg" />
-        <Skeleton className="h-7 w-16 rounded-lg" />
-        <Skeleton className="h-7 w-20 rounded-lg" />
+      {/* Optional expandable footer */}
+      {showFooter && (
+        <div className="border-t border-border-subtle py-2.5 flex justify-center">
+          <Skeleton className="h-3.5 w-16" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BookingCardSkeleton() {
+  return <DetailCardSkeleton rows={3} showFooter />;
+}
+
+type DataTableSkeletonProps = {
+  gridClassName: string;
+  cellClassNames: string[];
+  rows?: number;
+  showActions?: boolean;
+};
+
+export function DataTableSkeleton({
+  gridClassName,
+  cellClassNames,
+  rows = 4,
+  showActions = true,
+}: DataTableSkeletonProps) {
+  return (
+    <div className="px-6 pb-4" aria-hidden="true">
+      <div
+        className={`bg-surface-subtle rounded-lg px-4 py-3 grid gap-4 ${gridClassName}`}
+      >
+        {cellClassNames.map((_, col) => (
+          <Skeleton key={col} className="h-3.5 w-14" />
+        ))}
+      </div>
+      <div className="divide-y divide-border-subtle">
+        {Array.from({ length: rows }, (_, row) => (
+          <div
+            key={row}
+            className={`px-4 py-4 grid gap-4 items-center ${gridClassName}`}
+          >
+            {cellClassNames.map((cellClass, col) => (
+              <Skeleton key={col} className={cellClass} />
+            ))}
+            {showActions && <Skeleton className="h-6 w-6 rounded-md ml-auto" />}
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-export function AdminServiceCardSkeleton() {
+export function BookingsTableSkeleton() {
   return (
-    <div
-      className="card p-4 flex flex-col lg:flex-row justify-between gap-4"
-      aria-hidden="true"
-    >
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-5 w-36" />
-          <Skeleton className="h-5 w-14 rounded-full" />
-        </div>
-        <Skeleton className="h-4 w-20" />
-      </div>
+    <DataTableSkeleton
+      gridClassName="grid-cols-[1.4fr_1.4fr_1.2fr_0.8fr_0.6fr_2.5rem]"
+      cellClassNames={[
+        "h-4 w-32",
+        "h-4 w-36 max-w-full",
+        "h-4 w-28",
+        "h-6 w-20 rounded-full",
+        "h-4 w-12 ml-auto",
+      ]}
+    />
+  );
+}
 
-      <div className="flex lg:flex-col items-center lg:items-end justify-between gap-3 shrink-0">
-        <Skeleton className="h-6 w-14" />
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-8 w-14 rounded-lg" />
-          <Skeleton className="h-8 w-12 rounded-lg" />
-          <Skeleton className="h-8 w-10 rounded-lg" />
-        </div>
-      </div>
-    </div>
+export function AdminServiceCardSkeleton() {
+  return <DetailCardSkeleton rows={2} showFooter={false} />;
+}
+
+export function ServicesTableSkeleton() {
+  return (
+    <DataTableSkeleton
+      gridClassName="grid-cols-[2fr_1fr_0.8fr_0.6fr_2.5rem]"
+      cellClassNames={[
+        "h-4 w-40 max-w-full",
+        "h-4 w-16",
+        "h-6 w-16 rounded-full",
+        "h-4 w-12 ml-auto",
+      ]}
+    />
   );
 }
 

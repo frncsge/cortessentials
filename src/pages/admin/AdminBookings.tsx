@@ -17,8 +17,14 @@ import BookingFilterBar, {
   type FilterServiceOption,
 } from "../../components/BookingFilterBar";
 import BookingCard from "../../components/BookingCard";
+import BookingDetailsModal from "../../components/BookingDetailsModal";
+import BookingsTable from "../../components/BookingsTable";
 import EmptyStateCard from "../../components/EmptyStateCard";
-import { BookingCardSkeleton, Skeleton } from "../../components/Skeleton";
+import {
+  BookingCardSkeleton,
+  BookingsTableSkeleton,
+  Skeleton,
+} from "../../components/Skeleton";
 import Modal from "../../components/Modal";
 import EditBookingForm, {
   type UpdateBookingPayload,
@@ -111,6 +117,7 @@ export default function AdminBookings() {
     getMonthStart(explicitDate ?? todayStr),
   );
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -304,12 +311,15 @@ export default function AdminBookings() {
     setCalendarMonth(getMonthStart(todayStr));
   };
 
-  const handleUpdateStatus = async (id: string, status: BookingStatus) => {
+  const handleUpdateStatus = async (
+    id: string,
+    status: BookingStatus,
+  ): Promise<boolean> => {
     if (
       status === "cancelled" &&
       !window.confirm("Are you sure you want to cancel this booking?")
     ) {
-      return;
+      return false;
     }
 
     if (
@@ -318,7 +328,7 @@ export default function AdminBookings() {
         "Are you sure you want to mark this booking as completed?",
       )
     ) {
-      return;
+      return false;
     }
 
     const { error } = await supabase
@@ -340,7 +350,11 @@ export default function AdminBookings() {
       queryClient.invalidateQueries({
         queryKey: ["admin", "bookings", "dates"],
       });
+
+      return true;
     }
+
+    return false;
   };
 
   const handleUpdateBooking = async (payload: UpdateBookingPayload) => {
@@ -410,153 +424,189 @@ export default function AdminBookings() {
       ? `${singleDayBookings.length} of ${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`
       : `${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`;
 
+  const countNode = loading ? (
+    <Skeleton className="h-4 w-20" />
+  ) : (
+    <span className="text-sm text-muted tabular-nums whitespace-nowrap">
+      {resultCountLabel}
+    </span>
+  );
+
   return (
-    <div className="max-w-4xl space-y-5 lg:space-y-0 lg:flex lg:flex-col lg:gap-5 lg:flex-1 lg:min-h-0">
-      <div className="shrink-0 space-y-4">
-        <h1 className="admin-heading">Bookings</h1>
+    <div className="max-w-6xl space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:flex-1 lg:min-h-0">
+      <h1 className="admin-heading shrink-0">Bookings</h1>
 
-        <BookingFilterBar
-          searchQuery={searchQuery}
-          onSearchChange={handleSearchChange}
-          selectedDate={explicitDate}
-          todayStr={todayStr}
-          calendarMonth={calendarMonth}
-          onCalendarMonthChange={setCalendarMonth}
-          onSelectDate={handleSelectDate}
-          onClearDate={handleClearDate}
-          onCalendarOpenChange={setIsCalendarOpen}
-          calendarHighlightedDates={calendarHighlightedDates}
-          selectedStatuses={selectedStatuses}
-          onToggleStatus={handleToggleStatus}
-          selectedServiceIds={selectedServiceIds}
-          onToggleService={handleToggleService}
-          serviceOptions={serviceOptions}
-          onResetFilters={handleResetFilters}
-          onClearAll={handleClearAll}
-        />
-
-        {/* Context strip */}
-        <div className="flex items-baseline justify-between gap-4 text-sm">
-          <p className="min-w-0 truncate">
-            {isGlobalMode ? (
-              <span className="font-medium text-dark">All bookings</span>
-            ) : activeDate === todayStr ? (
-              <>
-                <span className="font-medium text-dark">Today</span>
-                <span className="text-muted">
-                  {" "}
-                  · {formatDisplayDate(activeDate)}
-                </span>
-              </>
-            ) : (
-              <span className="font-medium text-dark">
-                {formatDisplayDate(activeDate)}
-              </span>
-            )}
-          </p>
-
-          {loading ? (
-            <Skeleton className="h-4 w-20 shrink-0" />
-          ) : (
-            <span className="text-muted tabular-nums shrink-0">
-              {resultCountLabel}
-            </span>
-          )}
+      {/* Unified white card container across mobile and desktop */}
+      <div className="bg-light rounded-2xl overflow-hidden lg:flex lg:flex-col lg:min-h-0 lg:mb-10">
+        <div className="shrink-0 px-4 py-4 lg:px-6 lg:py-5">
+          <BookingFilterBar
+            leading={
+              <p className="text-sm font-semibold text-dark truncate">
+                {isGlobalMode ? (
+                  "All bookings"
+                ) : activeDate === todayStr ? (
+                  <>
+                    Today
+                    <span className="text-muted font-normal">
+                      {" "}
+                      · {formatDisplayDate(activeDate)}
+                    </span>
+                  </>
+                ) : (
+                  formatDisplayDate(activeDate)
+                )}
+              </p>
+            }
+            count={countNode}
+            searchQuery={searchQuery}
+            onSearchChange={handleSearchChange}
+            selectedDate={explicitDate}
+            todayStr={todayStr}
+            calendarMonth={calendarMonth}
+            onCalendarMonthChange={setCalendarMonth}
+            onSelectDate={handleSelectDate}
+            onClearDate={handleClearDate}
+            onCalendarOpenChange={setIsCalendarOpen}
+            calendarHighlightedDates={calendarHighlightedDates}
+            selectedStatuses={selectedStatuses}
+            onToggleStatus={handleToggleStatus}
+            selectedServiceIds={selectedServiceIds}
+            onToggleService={handleToggleService}
+            serviceOptions={serviceOptions}
+            onResetFilters={handleResetFilters}
+            onClearAll={handleClearAll}
+          />
         </div>
-      </div>
 
-      {/* Scrollable bookings feed */}
-      <section
-        aria-label={isGlobalMode ? "Matching bookings" : "Selected day bookings"}
-        className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:-mx-1 lg:px-1 lg:pt-0.5 lg:pb-10"
-      >
-        {loading ? (
-          <div
-            className="space-y-3"
-            role="status"
-            aria-label="Loading bookings"
-          >
-            <span className="sr-only">Loading bookings...</span>
-            {[1, 2, 3].map((n) => (
-              <BookingCardSkeleton key={n} />
-            ))}
-          </div>
-        ) : filteredBookings.length === 0 ? (
-          hasSearchOrFilters ? (
-            <EmptyStateCard
-              message="No bookings match your search or filters."
-              action={
-                <button
-                  type="button"
-                  onClick={handleClearAll}
-                  className="btn-outline text-xs"
-                >
-                  Clear filters
-                </button>
-              }
-            />
-          ) : (
-            <EmptyStateCard
-              message={
-                activeDate === todayStr
-                  ? "No bookings for today."
-                  : "No bookings for this day."
-              }
-            />
-          )
-        ) : isGlobalMode ? (
-          <div className="space-y-3">
-            {upcomingBookings.map((booking) => (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                onUpdateStatus={handleUpdateStatus}
-                onEdit={setEditingBooking}
-                showDate
-              />
-            ))}
+        {/* Scrollable bookings feed */}
+        <section
+          aria-label={
+            isGlobalMode ? "Matching bookings" : "Selected day bookings"
+          }
+          className="lg:min-h-0 lg:overflow-y-auto"
+        >
+          {loading ? (
+            <div role="status" aria-label="Loading bookings">
+              <span className="sr-only">Loading bookings...</span>
+              <div className="space-y-3 px-4 pb-4 lg:hidden">
+                {[1, 2, 3].map((n) => (
+                  <BookingCardSkeleton key={n} />
+                ))}
+              </div>
+              <div className="hidden lg:block">
+                <BookingsTableSkeleton />
+              </div>
+            </div>
+          ) : filteredBookings.length === 0 ? (
+            <div className="px-4 pb-4 lg:px-6 lg:pb-6">
+              {hasSearchOrFilters ? (
+                <EmptyStateCard
+                  message="No bookings match your search or filters."
+                  action={
+                    <button
+                      type="button"
+                      onClick={handleClearAll}
+                      className="btn-outline text-xs"
+                    >
+                      Clear filters
+                    </button>
+                  }
+                />
+              ) : (
+                <EmptyStateCard
+                  message={
+                    activeDate === todayStr
+                      ? "No bookings for today."
+                      : "No bookings for this day."
+                  }
+                />
+              )}
+            </div>
+          ) : isGlobalMode ? (
+            <>
+              <div className="hidden lg:block">
+                <BookingsTable
+                  bookings={upcomingBookings}
+                  pastBookings={pastBookings}
+                  showDate
+                  onView={setViewingBooking}
+                  onUpdateStatus={handleUpdateStatus}
+                  onEdit={setEditingBooking}
+                />
+              </div>
 
-            {pastBookings.length > 0 && (
-              <>
-                <div
-                  className={`flex items-center gap-3 ${
-                    upcomingBookings.length > 0 ? "pt-3" : ""
-                  }`}
-                >
-                  <div className="h-px flex-1 bg-border-default" />
-                  <span className="text-xs font-medium text-muted tabular-nums">
-                    Past bookings ({pastBookings.length})
-                  </span>
-                  <div className="h-px flex-1 bg-border-default" />
-                </div>
-
-                {pastBookings.map((booking) => (
+              <div className="space-y-3 px-4 pb-4 lg:hidden">
+                {upcomingBookings.map((booking) => (
                   <BookingCard
                     key={booking.id}
                     booking={booking}
                     onUpdateStatus={handleUpdateStatus}
                     onEdit={setEditingBooking}
                     showDate
-                    isPast
                   />
                 ))}
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {singleDayBookings.map((booking) => (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                onUpdateStatus={handleUpdateStatus}
-                onEdit={setEditingBooking}
-                isPast={booking.booking_date < todayStr}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+
+                {pastBookings.length > 0 && (
+                  <>
+                    <div
+                      className={`flex items-center gap-3 ${
+                        upcomingBookings.length > 0 ? "pt-3" : ""
+                      }`}
+                    >
+                      <div className="h-px flex-1 bg-border-default" />
+                      <span className="text-xs font-medium text-muted tabular-nums">
+                        Past bookings ({pastBookings.length})
+                      </span>
+                      <div className="h-px flex-1 bg-border-default" />
+                    </div>
+
+                    {pastBookings.map((booking) => (
+                      <BookingCard
+                        key={booking.id}
+                        booking={booking}
+                        onUpdateStatus={handleUpdateStatus}
+                        onEdit={setEditingBooking}
+                        showDate
+                        isPast
+                      />
+                    ))}
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="hidden lg:block">
+                <BookingsTable
+                  bookings={singleDayBookings}
+                  onView={setViewingBooking}
+                  onUpdateStatus={handleUpdateStatus}
+                  onEdit={setEditingBooking}
+                />
+              </div>
+
+              <div className="space-y-3 px-4 pb-4 lg:hidden">
+                {singleDayBookings.map((booking) => (
+                  <BookingCard
+                    key={booking.id}
+                    booking={booking}
+                    onUpdateStatus={handleUpdateStatus}
+                    onEdit={setEditingBooking}
+                    isPast={booking.booking_date < todayStr}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      <BookingDetailsModal
+        booking={viewingBooking}
+        onClose={() => setViewingBooking(null)}
+        onEdit={setEditingBooking}
+        onUpdateStatus={handleUpdateStatus}
+      />
 
       <Modal
         isOpen={!!editingBooking}

@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import type { Service } from "../types/serviceType";
 import type { DateOverride, WeeklyHour } from "../types/scheduleType";
 import { useCalendar } from "../hooks/useCalendar";
-import { getMonthRange, toDateString } from "../utils/date";
+import { addDays, getMonthRange, toDateString } from "../utils/date";
 import {
   generateAvailableSlots,
   timeToMinutes,
@@ -29,6 +29,7 @@ const AUTO_JUMP_HORIZON_DAYS = 90;
 function findFirstOpenDate(
   weeklyHours: WeeklyHour[],
   upcomingOverrides: DateOverride[],
+  maxAdvanceDays: number | null,
 ): string | null {
   const overrideMap = new Map(
     upcomingOverrides.map((o) => [o.override_date, o]),
@@ -37,8 +38,12 @@ function findFirstOpenDate(
 
   const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const searchHorizon =
+    maxAdvanceDays !== null
+      ? Math.min(AUTO_JUMP_HORIZON_DAYS, maxAdvanceDays)
+      : AUTO_JUMP_HORIZON_DAYS;
 
-  for (let offset = 0; offset <= AUTO_JUMP_HORIZON_DAYS; offset++) {
+  for (let offset = 0; offset <= searchHorizon; offset++) {
     const candidate = new Date(
       now.getFullYear(),
       now.getMonth(),
@@ -86,6 +91,7 @@ export default function Book() {
     jumpToDate,
   } = useCalendar();
   const [weeklyHours, setWeeklyHours] = useState<WeeklyHour[]>([]);
+  const [maxAdvanceDays, setMaxAdvanceDays] = useState<number | null>(null);
   const [dateOverrides, setDateOverrides] = useState<DateOverride[]>([]);
   const [busyRanges, setBusyRanges] = useState<BusyRange[]>([]);
   const [loadingSchedule, setLoadingSchedule] = useState(true);
@@ -129,23 +135,29 @@ export default function Book() {
         ),
       );
 
-      const [servicesRes, weeklyRes, upcomingOverridesRes] = await Promise.all([
-        supabase
-          .from("services")
-          .select("*")
-          .eq("is_active", true)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("weekly_hours")
-          .select("*")
-          .order("day_of_week", { ascending: true }),
-        supabase
-          .from("date_overrides")
-          .select("*")
-          .gte("override_date", todayStr)
-          .lte("override_date", horizonStr),
-      ]);
+      const [servicesRes, weeklyRes, upcomingOverridesRes, settingsRes] =
+        await Promise.all([
+          supabase
+            .from("services")
+            .select("*")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("weekly_hours")
+            .select("*")
+            .order("day_of_week", { ascending: true }),
+          supabase
+            .from("date_overrides")
+            .select("*")
+            .gte("override_date", todayStr)
+            .lte("override_date", horizonStr),
+          supabase
+            .from("booking_settings")
+            .select("max_advance_days")
+            .eq("id", true)
+            .maybeSingle(),
+        ]);
 
       if (!servicesRes.error && servicesRes.data) {
         setServices(servicesRes.data);
@@ -157,12 +169,22 @@ export default function Book() {
         setWeeklyHours(loadedWeekly);
       }
 
+      const loadedMaxAdvanceDays =
+        !settingsRes.error && settingsRes.data
+          ? settingsRes.data.max_advance_days
+          : null;
+      setMaxAdvanceDays(loadedMaxAdvanceDays);
+
       const upcomingOverrides =
         !upcomingOverridesRes.error && upcomingOverridesRes.data
           ? upcomingOverridesRes.data
           : [];
 
-      const firstOpenDate = findFirstOpenDate(loadedWeekly, upcomingOverrides);
+      const firstOpenDate = findFirstOpenDate(
+        loadedWeekly,
+        upcomingOverrides,
+        loadedMaxAdvanceDays,
+      );
       if (firstOpenDate) {
         jumpToDate(firstOpenDate);
       }
@@ -220,36 +242,61 @@ export default function Book() {
   }
 
   const today = new Date();
+  const todayStr = toDateString(today);
+  const maxBookableDate =
+    maxAdvanceDays !== null ? addDays(todayStr, maxAdvanceDays) : null;
   const isCurrentRealMonth =
     year === today.getFullYear() && month === today.getMonth();
   const startDayForMonth = isCurrentRealMonth ? today.getDate() : 1;
 
+  const canGoPrevMonth =
+    year > today.getFullYear() ||
+    (year === today.getFullYear() && month > today.getMonth());
+  const maxYear = maxBookableDate ? Number(maxBookableDate.slice(0, 4)) : null;
+  const maxMonth = maxBookableDate
+    ? Number(maxBookableDate.slice(5, 7)) - 1
+    : null;
+  const canGoNextMonth =
+    maxYear === null ||
+    maxMonth === null ||
+    year < maxYear ||
+    (year === maxYear && month < maxMonth);
+  const canBrowseOtherMonths = canGoPrevMonth || canGoNextMonth;
+
   let hasOpenDateInMonth = false;
   for (let day = startDayForMonth; day <= daysInMonth; day++) {
     const candidate = toDateString(new Date(year, month, day));
+    if (maxBookableDate !== null && candidate > maxBookableDate) {
+      break;
+    }
     if (!closedDates.has(candidate)) {
       hasOpenDateInMonth = true;
       break;
     }
   }
 
-  // Auto-select the first open date in the visible month if the current selection is closed or in the past
+  // Auto-select the first open date in the visible month if the current selection is closed, past, or beyond the window
   useEffect(() => {
     if (loadingSchedule || loadingOverrides) return;
 
-    const today = new Date();
-    const todayStr = toDateString(today);
+    const now = new Date();
+    const currentTodayStr = toDateString(now);
     const isInvalidSelection =
-      selectedDate < todayStr || closedDates.has(selectedDate);
+      selectedDate < currentTodayStr ||
+      (maxBookableDate !== null && selectedDate > maxBookableDate) ||
+      closedDates.has(selectedDate);
 
     if (!isInvalidSelection) return;
 
-    const isCurrentRealMonth =
-      year === today.getFullYear() && month === today.getMonth();
-    const startDay = isCurrentRealMonth ? today.getDate() : 1;
+    const isCurrentMonth =
+      year === now.getFullYear() && month === now.getMonth();
+    const startDay = isCurrentMonth ? now.getDate() : 1;
 
     for (let day = startDay; day <= daysInMonth; day++) {
       const candidate = toDateString(new Date(year, month, day));
+      if (maxBookableDate !== null && candidate > maxBookableDate) {
+        break;
+      }
       if (!closedDates.has(candidate)) {
         setSelectedDate(candidate);
         setSelectedTime(null);
@@ -261,6 +308,7 @@ export default function Book() {
     loadingOverrides,
     currentMonth,
     selectedDate,
+    maxBookableDate,
     weeklyHours,
     dateOverrides,
   ]);
@@ -280,6 +328,8 @@ export default function Book() {
     : selectedWeekly
       ? !selectedWeekly.is_open
       : true;
+  const isSelectedDateOutOfWindow =
+    maxBookableDate !== null && selectedDate > maxBookableDate;
 
   const openTime = selectedOverride
     ? selectedOverride.start_time
@@ -293,7 +343,7 @@ export default function Book() {
     if (step < 2) return;
 
     const fetchBusyRanges = async () => {
-      if (isSelectedDateClosed) {
+      if (isSelectedDateClosed || isSelectedDateOutOfWindow) {
         setBusyRanges([]);
         return;
       }
@@ -312,7 +362,7 @@ export default function Book() {
     };
 
     fetchBusyRanges();
-  }, [step, selectedDate, isSelectedDateClosed]);
+  }, [step, selectedDate, isSelectedDateClosed, isSelectedDateOutOfWindow]);
 
   const handleToggleService = (id: string) => {
     setSelectedServiceIds((prev) =>
@@ -340,9 +390,9 @@ export default function Book() {
     0,
   );
 
-  const isToday = selectedDate === toDateString(new Date());
+  const isToday = selectedDate === todayStr;
   const availableSlots =
-    !isSelectedDateClosed && openTime && closeTime
+    !isSelectedDateClosed && !isSelectedDateOutOfWindow && openTime && closeTime
       ? generateAvailableSlots({
           openTime,
           closeTime,
@@ -472,6 +522,8 @@ export default function Book() {
                   <BookingDateTimeStep
                     currentMonth={currentMonth}
                     selectedDate={selectedDate}
+                    todayStr={todayStr}
+                    maxDate={maxBookableDate}
                     onMonthChange={handleCalendarMonthChange}
                     onSelectDate={handleSelectDate}
                     disabledDates={closedDates}
@@ -481,7 +533,9 @@ export default function Book() {
                     loadingSchedule={loadingSchedule || loadingOverrides}
                     loadingSlots={loadingSlots}
                     isClosed={isSelectedDateClosed}
+                    isOutOfWindow={isSelectedDateOutOfWindow}
                     hasOpenDateInMonth={hasOpenDateInMonth}
+                    canBrowseOtherMonths={canBrowseOtherMonths}
                     totalDuration={totalDuration}
                     onBack={() => goToStep(1)}
                   />

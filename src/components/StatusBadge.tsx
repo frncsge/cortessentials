@@ -16,10 +16,10 @@ const statusStyles: Record<BadgeStatus, string> = {
 
 export default function StatusBadge({ status }: StatusBadgeProps) {
   return (
-    <div
-      className={`text-xs font-medium capitalize px-2.5 py-1.5 rounded-full border ${statusStyles[status]}`}
+    <span
+      className={`inline-flex items-center text-xs font-medium capitalize px-2.5 py-1 rounded-full border whitespace-nowrap ${statusStyles[status]}`}
     >
       {status}
-    </div>
+    </span>
   );
 }

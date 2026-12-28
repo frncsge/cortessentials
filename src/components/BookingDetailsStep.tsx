@@ -248,7 +248,7 @@ export default function BookingDetailsStep({
         <button
           type="submit"
           disabled={submitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
-          className="btn-primary w-full min-h-11 text-sm tabular-nums transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="btn-primary w-full text-sm tabular-nums transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {submitting
             ? "Confirming booking..."

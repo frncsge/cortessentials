@@ -43,7 +43,7 @@ function Navbar() {
             ))}
           </ul>
 
-          <Link to={BOOKING_URL} className="btn-primary text-sm py-2 px-4">
+          <Link to={BOOKING_URL} className="btn-primary text-sm">
             Book now
           </Link>
         </div>
@@ -101,7 +101,7 @@ function Navbar() {
             <Link
               to={BOOKING_URL}
               onClick={() => setOpenMenu(false)}
-              className="btn-primary w-full text-sm min-h-11"
+              className="btn-primary w-full text-sm"
             >
               Book now
             </Link>

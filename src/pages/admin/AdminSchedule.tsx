@@ -1,16 +1,24 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LuCalendar, LuClock } from "react-icons/lu";
+import BookingWindowCard from "../../components/BookingWindowCard";
 import Calendar from "../../components/Calendar";
 import DayScheduleCard, {
   type DateOverridePayload,
 } from "../../components/DayScheduleCard";
 import ScheduleDateToolbar from "../../components/ScheduleDateToolbar";
-import SegmentedTabs from "../../components/SegmentedTabs";
+import ViewSwitcher, {
+  type ViewSwitcherOption,
+} from "../../components/ViewSwitcher";
 import WeeklyHoursCard from "../../components/WeeklyHoursCard";
 import BlockedTimesCard, {
   type BlockedTimePayload,
 } from "../../components/BlockedTimesCard";
-import { useCalendar } from "../../hooks/useCalendar";
+import { DEFAULT_MAX_ADVANCE_DAYS } from "../../constants/bookingWindow";
+import {
+  ADMIN_SESSION_KEYS,
+  useSessionState,
+} from "../../hooks/useSessionState";
 import { supabase } from "../../lib/supabase";
 import {
   getMonthKey,
@@ -22,6 +30,7 @@ import type {
   WeeklyHour,
   DateOverride,
   BlockedTime,
+  BookingSettings,
 } from "../../types/scheduleType";
 
 type MonthScheduleData = {
@@ -31,10 +40,56 @@ type MonthScheduleData = {
 
 type ScheduleTab = "calendar" | "weekly";
 
-const SCHEDULE_TABS = [
-  { value: "calendar", label: "Calendar" },
-  { value: "weekly", label: "Weekly schedule" },
-] as const;
+type PersistedScheduleCalendar = {
+  selectedDate: string | null;
+  visibleMonth: string | null;
+};
+
+const DEFAULT_SCHEDULE_CALENDAR: PersistedScheduleCalendar = {
+  selectedDate: null,
+  visibleMonth: null,
+};
+
+function isValidDateString(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}
+
+function isValidMonthKey(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [, month] = value.split("-").map(Number);
+  return month >= 1 && month <= 12;
+}
+
+function isValidScheduleCalendar(
+  value: unknown,
+): value is PersistedScheduleCalendar {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+
+  const hasValidDate =
+    candidate.selectedDate === null ||
+    isValidDateString(candidate.selectedDate);
+  const hasValidMonth =
+    candidate.visibleMonth === null || isValidMonthKey(candidate.visibleMonth);
+
+  return hasValidDate && hasValidMonth;
+}
+
+const SCHEDULE_VIEWS: readonly ViewSwitcherOption<ScheduleTab>[] = [
+  { value: "calendar", label: "Calendar", icon: <LuCalendar size={15} /> },
+  { value: "weekly", label: "Weekly schedule", icon: <LuClock size={15} /> },
+];
 
 const WEEKDAY_NAMES = [
   "Sunday",
@@ -47,6 +102,7 @@ const WEEKDAY_NAMES = [
 ];
 
 const WEEKLY_HOURS_QUERY_KEY = ["admin", "weekly_hours"] as const;
+const BOOKING_SETTINGS_QUERY_KEY = ["admin", "booking_settings"] as const;
 
 async function fetchMonthSchedule(monthDate: Date): Promise<MonthScheduleData> {
   const { firstDay, lastDay } = getMonthRange(monthDate);
@@ -81,15 +137,19 @@ export default function AdminSchedule() {
   const [isMobileCalendarOpen, setIsMobileCalendarOpen] = useState(false);
   const [timelineShakeKey, setTimelineShakeKey] = useState(0);
   const [todayStr] = useState(() => toDateString(new Date()));
-  const {
-    currentMonth,
-    selectedDate,
-    setCurrentMonth,
-    setSelectedDate,
-    jumpToDate,
-  } = useCalendar();
-  const calendarMonthKey = getMonthKey(currentMonth);
+  const [calendarState, setCalendarState] =
+    useSessionState<PersistedScheduleCalendar>(
+      ADMIN_SESSION_KEYS.scheduleCalendar,
+      DEFAULT_SCHEDULE_CALENDAR,
+      isValidScheduleCalendar,
+    );
+  const selectedDate = calendarState.selectedDate ?? todayStr;
   const selectedMonthKey = selectedDate.slice(0, 7);
+  const calendarMonthKey = calendarState.visibleMonth ?? selectedMonthKey;
+  const currentMonth = useMemo(
+    () => getMonthStart(`${calendarMonthKey}-01`),
+    [calendarMonthKey],
+  );
   const calendarMonthScheduleKey = [
     "admin",
     "schedule",
@@ -101,6 +161,24 @@ export default function AdminSchedule() {
     selectedMonthKey,
   ] as const;
 
+  const handleSelectDate = (dateStr: string) => {
+    setCalendarState({
+      selectedDate: dateStr === todayStr ? null : dateStr,
+      visibleMonth: null,
+    });
+  };
+
+  const handleMonthChange = (nextMonth: Date) => {
+    const nextMonthKey = getMonthKey(nextMonth);
+    setCalendarState((prev) => {
+      const activeMonthKey = (prev.selectedDate ?? todayStr).slice(0, 7);
+      return {
+        ...prev,
+        visibleMonth: nextMonthKey === activeMonthKey ? null : nextMonthKey,
+      };
+    });
+  };
+
   const handleTabChange = (nextTab: ScheduleTab) => {
     setActiveTab(nextTab);
     if (nextTab !== "calendar") {
@@ -110,7 +188,7 @@ export default function AdminSchedule() {
 
   const handleStepDay = (delta: number) => {
     const [year, month, day] = selectedDate.split("-").map(Number);
-    jumpToDate(toDateString(new Date(year, month - 1, day + delta)));
+    handleSelectDate(toDateString(new Date(year, month - 1, day + delta)));
   };
 
   const handleJumpToday = () => {
@@ -120,7 +198,7 @@ export default function AdminSchedule() {
     ) {
       setTimelineShakeKey((prev) => prev + 1);
     } else {
-      jumpToDate(todayStr);
+      setCalendarState(DEFAULT_SCHEDULE_CALENDAR);
     }
   };
 
@@ -138,6 +216,28 @@ export default function AdminSchedule() {
     },
     staleTime: 1000 * 60 * 10,
   });
+
+  // Fetch & cache booking window setting
+  const { data: bookingSettings, isLoading: loadingBookingSettings } = useQuery(
+    {
+      queryKey: BOOKING_SETTINGS_QUERY_KEY,
+      queryFn: async (): Promise<BookingSettings | null> => {
+        const { data, error } = await supabase
+          .from("booking_settings")
+          .select("*")
+          .eq("id", true)
+          .maybeSingle();
+
+        if (error) throw error;
+        return data;
+      },
+      staleTime: 1000 * 60 * 10,
+    },
+  );
+
+  const maxAdvanceDays = bookingSettings
+    ? bookingSettings.max_advance_days
+    : DEFAULT_MAX_ADVANCE_DAYS;
 
   // Fetch & cache visible calendar month (for dots & closed-day styling)
   const { data: calendarMonthSchedule } = useQuery({
@@ -166,6 +266,32 @@ export default function AdminSchedule() {
 
     if (!error) {
       queryClient.setQueryData<WeeklyHour[]>(WEEKLY_HOURS_QUERY_KEY, updated);
+    }
+  };
+
+  const handleSaveBookingWindow = async (nextDays: number | null) => {
+    const { data, error } = await supabase
+      .from("booking_settings")
+      .upsert(
+        {
+          id: true,
+          max_advance_days: nextDays,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      )
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(error.message || "Failed to save booking window.");
+    }
+
+    if (data) {
+      queryClient.setQueryData<BookingSettings>(
+        BOOKING_SETTINGS_QUERY_KEY,
+        data,
+      );
     }
   };
 
@@ -221,7 +347,19 @@ export default function AdminSchedule() {
       .select()
       .single();
 
-    if (!error && data) {
+    if (error) {
+      if (error.code === "23P01") {
+        queryClient.invalidateQueries({
+          queryKey: selectedMonthScheduleKey,
+        });
+        throw new Error(
+          "This time range overlaps with an existing break.",
+        );
+      }
+      throw new Error(error.message || "Failed to add break.");
+    }
+
+    if (data) {
       queryClient.setQueryData<MonthScheduleData>(
         selectedMonthScheduleKey,
         (prev) => ({
@@ -320,11 +458,17 @@ export default function AdminSchedule() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
         <h1 className="admin-heading">Schedule</h1>
-        <SegmentedTabs
+        <span
+          aria-hidden="true"
+          className="text-xl md:text-2xl text-separator select-none"
+        >
+          ·
+        </span>
+        <ViewSwitcher
           ariaLabel="Schedule view"
-          options={SCHEDULE_TABS}
+          options={SCHEDULE_VIEWS}
           value={activeTab}
           onChange={handleTabChange}
         />
@@ -337,8 +481,8 @@ export default function AdminSchedule() {
             <Calendar
               currentMonth={currentMonth}
               selectedDate={selectedDate}
-              onMonthChange={setCurrentMonth}
-              onSelectDate={setSelectedDate}
+              onMonthChange={handleMonthChange}
+              onSelectDate={handleSelectDate}
               highlightedDates={datesWithCustomSchedule}
               mutedDates={closedDates}
             />
@@ -353,8 +497,8 @@ export default function AdminSchedule() {
               mutedDates={closedDates}
               isCalendarOpen={isMobileCalendarOpen}
               onCalendarOpenChange={setIsMobileCalendarOpen}
-              onSelectDate={setSelectedDate}
-              onMonthChange={setCurrentMonth}
+              onSelectDate={handleSelectDate}
+              onMonthChange={handleMonthChange}
               onStepDay={handleStepDay}
               onJumpToday={handleJumpToday}
             />
@@ -379,6 +523,7 @@ export default function AdminSchedule() {
               selectedBlockedTimes.length > 0) && (
               <BlockedTimesCard
                 key={`blocks-${selectedDate}`}
+                selectedDate={selectedDate}
                 blockedTimes={selectedBlockedTimes}
                 openTime={effectiveOpenTime}
                 closeTime={effectiveCloseTime}
@@ -392,11 +537,18 @@ export default function AdminSchedule() {
           </section>
         </div>
       ) : (
-        <div className="max-w-2xl">
+        <div className="max-w-2xl space-y-6">
           <WeeklyHoursCard
             weeklyHours={weeklyHours}
             loading={loadingWeekly}
             onSave={handleSaveWeeklyHours}
+          />
+
+          <BookingWindowCard
+            maxAdvanceDays={maxAdvanceDays}
+            todayStr={todayStr}
+            loading={loadingBookingSettings}
+            onSave={handleSaveBookingWindow}
           />
         </div>
       )}

@@ -1,6 +1,9 @@
 import { formatCompactDate } from "../utils/date";
 import { formatDuration, formatTime } from "../utils/time";
 import type { Booking, BookingStatus } from "../types/bookingType";
+import { buildBookingActionItems } from "./bookingActions";
+import DetailCard from "./DetailCard";
+import DetailRow from "./DetailRow";
 import StatusBadge from "./StatusBadge";
 
 type BookingCardProps = {
@@ -18,21 +21,17 @@ export default function BookingCard({
   showDate = false,
   isPast = false,
 }: BookingCardProps) {
-  const pastContentClass = isPast
-    ? "opacity-75 group-hover:opacity-100 transition-opacity"
-    : "";
+  const actionItems = buildBookingActionItems({
+    booking,
+    onUpdateStatus,
+    onEdit,
+  });
 
   return (
-    <div
-      className={`card p-5 space-y-6 group ${
-        isPast
-          ? "bg-surface-subtle! border-dashed! border-border-strong! shadow-none!"
-          : ""
-      }`}
-    >
-      {/* row 1 */}
-      <div className="flex items-center justify-between gap-2">
-        <p className={`text-sm font-medium tabular-nums ${pastContentClass}`}>
+    <DetailCard
+      dashed={isPast}
+      title={
+        <>
           {showDate && (
             <>
               {formatCompactDate(booking.booking_date)}
@@ -40,63 +39,75 @@ export default function BookingCard({
             </>
           )}
           {formatTime(booking.start_time)} – {formatTime(booking.end_time)}
-          <span className="text-muted font-normal">
-            {" "}
-            · {formatDuration(booking.total_duration_minutes)}
-          </span>
-        </p>
-
-        <StatusBadge status={booking.status} />
-      </div>
-
-      {/* row 2 */}
-      <div
-        className={`flex items-start justify-between gap-4 ${pastContentClass}`}
-      >
-        <div className="space-y-1">
-          <p className="font-medium">{booking.client_name}</p>
-          <p className="text-sm text-muted">
-            {booking.services.map((s) => s.name).join(", ")}
-          </p>
-          <p className="text-sm text-muted">
-            {booking.client_phone} · {booking.client_email}
-          </p>
-          {booking.notes && (
-            <p className="text-sm text-muted italic">"{booking.notes}"</p>
-          )}
-        </div>
-        <p className="font-medium shrink-0">₱{booking.total_price}</p>
-      </div>
-
-      {/* row 3 */}
-      {booking.status === "confirmed" && (
-        <div className="flex items-center justify-between gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => onUpdateStatus(booking.id, "cancelled")}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-light border border-border-strong hover:bg-danger-subtle hover:text-danger hover:border-danger-border cursor-pointer transition"
+        </>
+      }
+      titleClassName="tabular-nums"
+      status={<StatusBadge status={booking.status} />}
+      actionMenu={{
+        ariaLabel: `Actions for ${booking.client_name}`,
+        items: actionItems,
+      }}
+      expandableContent={
+        <>
+          <DetailRow
+            label="Duration"
+            className="px-4 py-2.5"
+            valueClassName="text-secondary tabular-nums"
           >
-            Cancel
-          </button>
+            {formatDuration(booking.total_duration_minutes)}
+          </DetailRow>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onEdit(booking)}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-light border border-border-strong hover:bg-hover-subtle cursor-pointer transition"
+          <DetailRow
+            label="Phone"
+            className="px-4 py-2.5"
+            valueClassName="text-secondary tabular-nums break-words"
+          >
+            {booking.client_phone}
+          </DetailRow>
+
+          <DetailRow
+            label="Email"
+            className="px-4 py-2.5"
+            valueClassName="text-secondary break-all"
+          >
+            {booking.client_email}
+          </DetailRow>
+
+          {booking.notes && (
+            <DetailRow
+              label="Notes"
+              className="px-4 py-2.5"
+              valueClassName="text-secondary italic break-words"
             >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => onUpdateStatus(booking.id, "completed")}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-dark text-light hover:bg-dark-hover cursor-pointer transition"
-            >
-              Complete
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+              &ldquo;{booking.notes}&rdquo;
+            </DetailRow>
+          )}
+        </>
+      }
+    >
+      <DetailRow
+        label="Client"
+        className="px-4 py-2.5"
+        valueClassName="font-medium text-dark break-words"
+      >
+        {booking.client_name}
+      </DetailRow>
+
+      <DetailRow
+        label="Services"
+        className="px-4 py-2.5"
+        valueClassName="text-secondary break-words"
+      >
+        {booking.services.map((s) => s.name).join(", ")}
+      </DetailRow>
+
+      <DetailRow
+        label="Total"
+        className="px-4 py-2.5"
+        valueClassName="text-secondary tabular-nums"
+      >
+        ₱{booking.total_price}
+      </DetailRow>
+    </DetailCard>
   );
 }

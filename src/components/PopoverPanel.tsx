@@ -243,7 +243,7 @@ export default function PopoverPanel({
             transformOrigin,
             visibility: position ? "visible" : "hidden",
           }}
-          className={`fixed z-70 card p-4 shadow-md ${className}`.trim()}
+          className={`fixed z-70 card border border-border-default p-4 shadow-md ${className}`.trim()}
         >
           {children}
         </motion.div>
