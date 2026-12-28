@@ -136,7 +136,7 @@ export default function BookingFilterBar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search"
               aria-label="Search bookings"
-              className={`input-subtle w-full h-full pl-9! ${
+              className={`input-subtle w-full h-9 py-0! pl-9! ${
                 searchQuery ? "pr-8!" : ""
               }`}
             />
@@ -169,8 +169,8 @@ export default function BookingFilterBar({
             }
             aria-expanded={openPopover === "calendar"}
             aria-haspopup="dialog"
-            className={`btn-outline px-3! py-2! text-sm shrink-0 ${
-              selectedDate ? "border-dark!" : ""
+            className={`btn-outline w-9 p-0! text-sm shrink-0 ${
+              selectedDate ? "sm:w-auto sm:px-3! border-dark!" : ""
             }`}
           >
             <LuCalendar size={15} aria-hidden="true" />
@@ -192,7 +192,7 @@ export default function BookingFilterBar({
             }
             aria-expanded={openPopover === "filter"}
             aria-haspopup="dialog"
-            className={`btn-outline px-3.5! py-2! text-sm shrink-0 ${
+            className={`btn-outline px-3.5! text-sm shrink-0 ${
               activeFilterCount > 0 ? "border-dark!" : ""
             }`}
           >

@@ -77,6 +77,18 @@ create table public.bookings (
   constraint valid_booking_range check (end_time > start_time)
 );
 
+-- 6. BOOKING SETTINGS (Singleton configuration)
+create table public.booking_settings (
+  id boolean primary key default true check (id),
+  max_advance_days int check (max_advance_days is null or max_advance_days between 1 and 365),
+  updated_at timestamptz not null default now()
+);
+
+-- Pre-seed default 30-day (1 month) booking window
+insert into public.booking_settings (id, max_advance_days)
+values (true, 30)
+on conflict (id) do nothing;
+
 -- Helpful indexes for fast daily slot lookups
 create index idx_blocked_times_date on public.blocked_times (block_date);
 create index idx_bookings_date_status on public.bookings (booking_date, status);
@@ -89,6 +101,7 @@ alter table public.weekly_hours enable row level security;
 alter table public.date_overrides enable row level security;
 alter table public.blocked_times enable row level security;
 alter table public.bookings enable row level security;
+alter table public.booking_settings enable row level security;
 
 -- Public (anon) read access for menu & schedule rules
 create policy "Public can read active services"
@@ -99,6 +112,9 @@ create policy "Public can read weekly hours"
 
 create policy "Public can read date overrides"
   on public.date_overrides for select to anon using (true);
+
+create policy "Public can read booking settings"
+  on public.booking_settings for select to anon using (true);
 
 -- Note: Public (anon) does NOT read blocked_times directly (uses get_busy_ranges RPC so private reasons stay hidden)
 
@@ -119,6 +135,9 @@ create policy "Barber full access on blocked_times"
 
 create policy "Barber full access on bookings"
   on public.bookings for all to authenticated using (true) with check (true);
+
+create policy "Barber full access on booking_settings"
+  on public.booking_settings for all to authenticated using (true) with check (true);
 
 -- ==========================================
 -- SAFE PUBLIC BUSY-RANGES RPC (No Client PII)
@@ -160,6 +179,7 @@ set search_path = public
 as $$
 declare
   v_now timestamp;
+  v_max_advance_days int;
   v_name text;
   v_phone text;
   v_email text;
@@ -205,6 +225,15 @@ begin
 
   if p_booking_date < v_now::date then
     raise exception 'Cannot book a past date.';
+  end if;
+
+  select max_advance_days
+  into v_max_advance_days
+  from public.booking_settings
+  where id = true;
+
+  if v_max_advance_days is not null and p_booking_date > (v_now::date + v_max_advance_days) then
+    raise exception 'Bookings are only open up to % days in advance.', v_max_advance_days;
   end if;
 
   if p_booking_date = v_now::date and p_start_time <= v_now::time then

@@ -16,7 +16,8 @@
   --color-surface-subtle: #f7f7f7;
   --color-secondary: #525252;
   --color-muted: #666666;
-  --color-skeleton: rgba(0, 0, 0, 0.06);
+  --color-skeleton: rgba(0, 0, 0, 0.04);
+  --color-skeleton-shine: rgba(255, 255, 255, 0.7);
 
   /* Crisp hairline borders & whisper-light interaction tints */
   --color-border-subtle: rgba(0, 0, 0, 0.05);
@@ -82,11 +83,11 @@
 }
 
 @utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 bg-dark text-light font-medium cursor-pointer hover:bg-dark-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-dark disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
+  @apply inline-flex items-center justify-center gap-2 h-9 rounded-lg px-4 bg-dark text-light border border-transparent font-medium cursor-pointer hover:bg-dark-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-dark disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
 }
 
 @utility btn-outline {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 bg-light text-dark border border-border-strong font-medium cursor-pointer hover:bg-hover-subtle hover:border-border-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-light disabled:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
+  @apply inline-flex items-center justify-center gap-2 h-9 rounded-lg px-4 bg-light text-dark border border-border-strong font-medium cursor-pointer hover:bg-hover-subtle hover:border-border-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-light disabled:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
 }
 
 @utility input-field {
@@ -114,6 +115,35 @@
   animation: loading-bar 1.1s ease-in-out infinite;
 }
 
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-skeleton);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-skeleton-shine) 50%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
 @keyframes input-shake {
   0%,
   100% {
@@ -138,7 +168,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-input-shake {
+  .animate-input-shake,
+  .skeleton-shimmer::after {
     animation: none;
   }
 }

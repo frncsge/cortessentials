@@ -3,7 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Modal from "../../components/Modal";
 import AdminServiceCard from "../../components/AdminServiceCard";
 import EmptyStateCard from "../../components/EmptyStateCard";
-import { AdminServiceCardSkeleton, Skeleton } from "../../components/Skeleton";
+import ServicesTable from "../../components/ServicesTable";
+import {
+  AdminServiceCardSkeleton,
+  ServicesTableSkeleton,
+  Skeleton,
+} from "../../components/Skeleton";
 import ServiceForm from "../../components/ServiceForm";
 import { supabase } from "../../lib/supabase";
 import type { Service, ServicePayload } from "../../types/serviceType";
@@ -131,21 +136,71 @@ export default function AdminServices() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="admin-heading">Services</h1>
+    <div className="max-w-6xl space-y-6">
+      <h1 className="admin-heading">Services</h1>
+
+      {/* Unified white card container across mobile and desktop */}
+      <div className="bg-light rounded-2xl overflow-hidden">
+        <div className="px-4 py-4 lg:px-6 lg:py-5 flex items-center justify-between gap-4">
           {loading ? (
-            <Skeleton className="h-4 w-28 mt-1" />
+            <Skeleton className="h-4 w-28" />
           ) : (
-            <p className="text-muted text-sm mt-0.5 tabular-nums">
+            <p className="text-sm text-muted tabular-nums">
               {activeCount} active · {services.length} total
             </p>
           )}
+
+          <button
+            type="button"
+            className="btn-primary text-sm shrink-0"
+            onClick={handleOpenAdd}
+          >
+            + Add Service
+          </button>
         </div>
-        <button className="btn-primary text-sm" onClick={handleOpenAdd}>
-          + Add Service
-        </button>
+
+        <section aria-label="Services list">
+          {loading ? (
+            <div role="status" aria-label="Loading services">
+              <span className="sr-only">Loading services...</span>
+              <div className="space-y-3 px-4 pb-4 lg:hidden">
+                {[1, 2, 3, 4].map((n) => (
+                  <AdminServiceCardSkeleton key={n} />
+                ))}
+              </div>
+              <div className="hidden lg:block">
+                <ServicesTableSkeleton />
+              </div>
+            </div>
+          ) : services.length === 0 ? (
+            <div className="px-4 pb-4 lg:px-6 lg:pb-6">
+              <EmptyStateCard message='No services yet. Click "+ Add Service" to add your first one.' />
+            </div>
+          ) : (
+            <>
+              <div className="hidden lg:block">
+                <ServicesTable
+                  services={services}
+                  onEdit={handleOpenEdit}
+                  onToggleActive={handleToggleActive}
+                  onDelete={handleDelete}
+                />
+              </div>
+
+              <div className="space-y-3 px-4 pb-4 lg:hidden">
+                {services.map((service) => (
+                  <AdminServiceCard
+                    key={service.id}
+                    service={service}
+                    onEdit={handleOpenEdit}
+                    onToggleActive={handleToggleActive}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       <Modal
@@ -159,29 +214,6 @@ export default function AdminServices() {
           onCancel={handleCloseModal}
         />
       </Modal>
-
-      {loading ? (
-        <div className="space-y-3" role="status" aria-label="Loading services">
-          <span className="sr-only">Loading services...</span>
-          {[1, 2, 3, 4].map((n) => (
-            <AdminServiceCardSkeleton key={n} />
-          ))}
-        </div>
-      ) : services.length === 0 ? (
-        <EmptyStateCard message='No services yet. Click "+ Add Service" to add your first one.' />
-      ) : (
-        <div className="space-y-3">
-          {services.map((service) => (
-            <AdminServiceCard
-              key={service.id}
-              service={service}
-              onEdit={handleOpenEdit}
-              onToggleActive={handleToggleActive}
-              onDelete={handleDelete}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

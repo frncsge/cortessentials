@@ -567,6 +567,7 @@ export default function AdminBookings() {
                         onUpdateStatus={handleUpdateStatus}
                         onEdit={setEditingBooking}
                         showDate
+                        isPast
                       />
                     ))}
                   </>
@@ -591,6 +592,7 @@ export default function AdminBookings() {
                     booking={booking}
                     onUpdateStatus={handleUpdateStatus}
                     onEdit={setEditingBooking}
+                    isPast={booking.booking_date < todayStr}
                   />
                 ))}
               </div>

@@ -21,3 +21,9 @@ export type BlockedTime = {
   end_time: string;
   reason: string | null;
 };
+
+export type BookingSettings = {
+  id: boolean;
+  max_advance_days: number | null;
+  updated_at: string;
+};

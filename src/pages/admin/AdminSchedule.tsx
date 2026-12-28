@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LuCalendar, LuClock } from "react-icons/lu";
+import BookingWindowCard from "../../components/BookingWindowCard";
 import Calendar from "../../components/Calendar";
 import DayScheduleCard, {
   type DateOverridePayload,
@@ -13,6 +14,7 @@ import WeeklyHoursCard from "../../components/WeeklyHoursCard";
 import BlockedTimesCard, {
   type BlockedTimePayload,
 } from "../../components/BlockedTimesCard";
+import { DEFAULT_MAX_ADVANCE_DAYS } from "../../constants/bookingWindow";
 import {
   ADMIN_SESSION_KEYS,
   useSessionState,
@@ -28,6 +30,7 @@ import type {
   WeeklyHour,
   DateOverride,
   BlockedTime,
+  BookingSettings,
 } from "../../types/scheduleType";
 
 type MonthScheduleData = {
@@ -99,6 +102,7 @@ const WEEKDAY_NAMES = [
 ];
 
 const WEEKLY_HOURS_QUERY_KEY = ["admin", "weekly_hours"] as const;
+const BOOKING_SETTINGS_QUERY_KEY = ["admin", "booking_settings"] as const;
 
 async function fetchMonthSchedule(monthDate: Date): Promise<MonthScheduleData> {
   const { firstDay, lastDay } = getMonthRange(monthDate);
@@ -213,6 +217,28 @@ export default function AdminSchedule() {
     staleTime: 1000 * 60 * 10,
   });
 
+  // Fetch & cache booking window setting
+  const { data: bookingSettings, isLoading: loadingBookingSettings } = useQuery(
+    {
+      queryKey: BOOKING_SETTINGS_QUERY_KEY,
+      queryFn: async (): Promise<BookingSettings | null> => {
+        const { data, error } = await supabase
+          .from("booking_settings")
+          .select("*")
+          .eq("id", true)
+          .maybeSingle();
+
+        if (error) throw error;
+        return data;
+      },
+      staleTime: 1000 * 60 * 10,
+    },
+  );
+
+  const maxAdvanceDays = bookingSettings
+    ? bookingSettings.max_advance_days
+    : DEFAULT_MAX_ADVANCE_DAYS;
+
   // Fetch & cache visible calendar month (for dots & closed-day styling)
   const { data: calendarMonthSchedule } = useQuery({
     queryKey: calendarMonthScheduleKey,
@@ -240,6 +266,32 @@ export default function AdminSchedule() {
 
     if (!error) {
       queryClient.setQueryData<WeeklyHour[]>(WEEKLY_HOURS_QUERY_KEY, updated);
+    }
+  };
+
+  const handleSaveBookingWindow = async (nextDays: number | null) => {
+    const { data, error } = await supabase
+      .from("booking_settings")
+      .upsert(
+        {
+          id: true,
+          max_advance_days: nextDays,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      )
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(error.message || "Failed to save booking window.");
+    }
+
+    if (data) {
+      queryClient.setQueryData<BookingSettings>(
+        BOOKING_SETTINGS_QUERY_KEY,
+        data,
+      );
     }
   };
 
@@ -485,11 +537,18 @@ export default function AdminSchedule() {
           </section>
         </div>
       ) : (
-        <div className="max-w-2xl">
+        <div className="max-w-2xl space-y-6">
           <WeeklyHoursCard
             weeklyHours={weeklyHours}
             loading={loadingWeekly}
             onSave={handleSaveWeeklyHours}
+          />
+
+          <BookingWindowCard
+            maxAdvanceDays={maxAdvanceDays}
+            todayStr={todayStr}
+            loading={loadingBookingSettings}
+            onSave={handleSaveBookingWindow}
           />
         </div>
       )}
