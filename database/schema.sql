@@ -89,9 +89,25 @@ insert into public.booking_settings (id, max_advance_days)
 values (true, 30)
 on conflict (id) do nothing;
 
--- Helpful indexes for fast daily slot lookups
+-- 7. NOTIFICATIONS (Admin event feed)
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  type text not null,
+  entity_type text not null,
+  entity_id uuid not null,
+  metadata jsonb not null default '{}'::jsonb,
+  is_read boolean not null default false,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- Helpful indexes for fast daily slot & notification lookups
 create index idx_blocked_times_date on public.blocked_times (block_date);
 create index idx_bookings_date_status on public.bookings (booking_date, status);
+create index idx_notifications_created_at on public.notifications (created_at desc);
+create index idx_notifications_unread
+  on public.notifications (is_read, created_at desc)
+  where is_read = false;
 
 -- ==========================================
 -- ROW LEVEL SECURITY (RLS)
@@ -102,6 +118,7 @@ alter table public.date_overrides enable row level security;
 alter table public.blocked_times enable row level security;
 alter table public.bookings enable row level security;
 alter table public.booking_settings enable row level security;
+alter table public.notifications enable row level security;
 
 -- Public (anon) read access for menu & schedule rules
 create policy "Public can read active services"
@@ -138,6 +155,12 @@ create policy "Barber full access on bookings"
 
 create policy "Barber full access on booking_settings"
   on public.booking_settings for all to authenticated using (true) with check (true);
+
+create policy "Barber full access on notifications"
+  on public.notifications for all to authenticated using (true) with check (true);
+
+-- Enable Supabase Realtime on notifications
+alter publication supabase_realtime add table public.notifications;
 
 -- ==========================================
 -- SAFE PUBLIC BUSY-RANGES RPC (No Client PII)
@@ -348,6 +371,32 @@ begin
     'confirmed'
   )
   returning id into v_booking_id;
+
+  insert into public.notifications (
+    type,
+    entity_type,
+    entity_id,
+    metadata
+  ) values (
+    'booking_created',
+    'booking',
+    v_booking_id,
+    jsonb_build_object(
+      'client_name', v_name,
+      'booking_date', p_booking_date::text,
+      'start_time', to_char(p_start_time, 'HH24:MI'),
+      'end_time', to_char(v_end_time, 'HH24:MI'),
+      'total_price', v_total_price,
+      'service_names', coalesce(
+        (
+          select jsonb_agg(item->>'name')
+          from jsonb_array_elements(v_services_json) as item
+        ),
+        '[]'::jsonb
+      ),
+      'notes', v_notes
+    )
+  );
 
   return v_booking_id;
 end;

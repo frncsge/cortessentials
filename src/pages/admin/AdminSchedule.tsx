@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LuCalendar, LuClock } from "react-icons/lu";
+import AdminPageHeader from "../../components/AdminPageHeader";
 import BookingWindowCard from "../../components/BookingWindowCard";
 import Calendar from "../../components/Calendar";
 import DayScheduleCard, {
@@ -457,8 +458,8 @@ export default function AdminSchedule() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+    <div className="max-w-6xl space-y-6">
+      <AdminPageHeader>
         <h1 className="admin-heading">Schedule</h1>
         <span
           aria-hidden="true"
@@ -472,7 +473,7 @@ export default function AdminSchedule() {
           value={activeTab}
           onChange={handleTabChange}
         />
-      </div>
+      </AdminPageHeader>
 
       {activeTab === "calendar" ? (
         <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start">
