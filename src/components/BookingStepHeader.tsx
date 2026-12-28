@@ -24,7 +24,7 @@ export default function BookingStepHeader({
           disabled={backDisabled}
         />
       )}
-      <h1 className="font-display text-heading">{title}</h1>
+      <h1 className="admin-heading">{title}</h1>
       <p className="text-muted text-sm">{subtitle}</p>
     </div>
   );

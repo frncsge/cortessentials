@@ -90,7 +90,7 @@ export default function BookingConfirmation({
         </div>
 
         <motion.div {...fadeUp(0.2)} className="space-y-1">
-          <h1 className="font-display text-heading">You're booked!</h1>
+          <h1 className="admin-heading">You're booked!</h1>
           <p className="text-sm text-muted">
             See you soon, {clientName}. Screenshot your booking summary below
             for reference.
