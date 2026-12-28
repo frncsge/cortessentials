@@ -140,12 +140,10 @@ export default function AdminBookings() {
 
       if (!error && data) {
         const booking = data as Booking;
-        const nextExplicitDate =
-          booking.booking_date === todayStr ? null : booking.booking_date;
 
         setFilters({
           ...DEFAULT_BOOKING_FILTERS,
-          explicitDate: nextExplicitDate,
+          explicitDate: booking.booking_date,
         });
         setCalendarMonth(getMonthStart(booking.booking_date));
         setViewingBooking(booking);
@@ -178,6 +176,7 @@ export default function AdminBookings() {
     selectedStatuses.length > 0 ||
     selectedServiceIds.length > 0;
   const isGlobalMode = explicitDate === null && hasSearchOrFilters;
+  const isUpcomingMode = explicitDate === null && !hasSearchOrFilters;
   const activeDate = explicitDate ?? todayStr;
   const popoverMonthKey = getMonthKey(calendarMonth);
 
@@ -202,9 +201,28 @@ export default function AdminBookings() {
       if (error) throw error;
       return data ?? [];
     },
-    enabled: !isGlobalMode,
+    enabled: !isGlobalMode && !isUpcomingMode,
     staleTime: 1000 * 30,
   });
+
+  // Indexed upcoming bookings query (today onward, soonest first)
+  const { data: upcomingQueryBookings = [], isLoading: loadingUpcoming } =
+    useQuery({
+      queryKey: ["admin", "bookings", "upcoming", todayStr] as const,
+      queryFn: async (): Promise<Booking[]> => {
+        const { data, error } = await supabase
+          .from("bookings")
+          .select("*")
+          .gte("booking_date", todayStr)
+          .order("booking_date", { ascending: true })
+          .order("start_time", { ascending: true });
+
+        if (error) throw error;
+        return data ?? [];
+      },
+      enabled: isUpcomingMode,
+      staleTime: 1000 * 30,
+    });
 
   // Lazy cross-month query when searching or filtering without an explicit date
   const { data: allBookings = [], isLoading: loadingAll } = useQuery({
@@ -235,8 +253,16 @@ export default function AdminBookings() {
   });
 
   const calendarHighlightedDates = new Set(calendarBookingDates);
-  const sourceBookings = isGlobalMode ? allBookings : dayBookings;
-  const loading = isGlobalMode ? loadingAll : loadingDay;
+  const sourceBookings = isGlobalMode
+    ? allBookings
+    : isUpcomingMode
+      ? upcomingQueryBookings
+      : dayBookings;
+  const loading = isGlobalMode
+    ? loadingAll
+    : isUpcomingMode
+      ? loadingUpcoming
+      : loadingDay;
 
   const serviceOptionMap = new Map<string, FilterServiceOption>();
   for (const service of allServices) {
@@ -292,11 +318,20 @@ export default function AdminBookings() {
       })
     : sourceBookings;
 
-  const singleDayBookings = !isGlobalMode
-    ? [...filteredBookings].sort((a, b) =>
-        a.start_time.localeCompare(b.start_time),
+  const upcomingFeedBookings = isUpcomingMode
+    ? [...filteredBookings].sort(
+        (a, b) =>
+          a.booking_date.localeCompare(b.booking_date) ||
+          a.start_time.localeCompare(b.start_time),
       )
     : [];
+
+  const singleDayBookings =
+    !isGlobalMode && !isUpcomingMode
+      ? [...filteredBookings].sort((a, b) =>
+          a.start_time.localeCompare(b.start_time),
+        )
+      : [];
 
   const upcomingBookings = isGlobalMode
     ? filteredBookings
@@ -395,6 +430,12 @@ export default function AdminBookings() {
           prev?.map((b) => (b.id === id ? { ...b, status } : b)),
       );
 
+      queryClient.setQueriesData<Booking[]>(
+        { queryKey: ["admin", "bookings", "upcoming"] },
+        (prev) =>
+          prev?.map((b) => (b.id === id ? { ...b, status } : b)),
+      );
+
       queryClient.setQueryData<Booking[]>(ALL_BOOKINGS_QUERY_KEY, (prev) =>
         prev?.map((b) => (b.id === id ? { ...b, status } : b)),
       );
@@ -452,6 +493,25 @@ export default function AdminBookings() {
         });
       }
 
+      queryClient.setQueriesData<Booking[]>(
+        { queryKey: ["admin", "bookings", "upcoming"] },
+        (prev) => {
+          if (!prev) return prev;
+          if (nextDate < todayStr) {
+            return prev.filter((b) => b.id !== editingBooking.id);
+          }
+          const exists = prev.some((b) => b.id === data.id);
+          const next = exists
+            ? prev.map((b) => (b.id === data.id ? data : b))
+            : [...prev, data];
+          return next.sort(
+            (a, b) =>
+              a.booking_date.localeCompare(b.booking_date) ||
+              a.start_time.localeCompare(b.start_time),
+          );
+        },
+      );
+
       queryClient.setQueryData<Booking[]>(ALL_BOOKINGS_QUERY_KEY, (prev) =>
         prev
           ?.map((b) => (b.id === editingBooking.id ? data : b))
@@ -472,9 +532,13 @@ export default function AdminBookings() {
 
   const resultCountLabel = isGlobalMode
     ? `${filteredBookings.length} matching ${filteredBookings.length === 1 ? "booking" : "bookings"}`
-    : hasSearchOrFilters
-      ? `${singleDayBookings.length} of ${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`
-      : `${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`;
+    : isUpcomingMode
+      ? hasSearchOrFilters
+        ? `${upcomingFeedBookings.length} of ${upcomingQueryBookings.length} ${upcomingQueryBookings.length === 1 ? "booking" : "bookings"}`
+        : `${upcomingQueryBookings.length} ${upcomingQueryBookings.length === 1 ? "booking" : "bookings"}`
+      : hasSearchOrFilters
+        ? `${singleDayBookings.length} of ${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`
+        : `${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`;
 
   const countNode = loading ? (
     <Skeleton className="h-4 w-20" />
@@ -498,6 +562,8 @@ export default function AdminBookings() {
               <p className="text-sm font-semibold text-dark truncate">
                 {isGlobalMode ? (
                   "All bookings"
+                ) : isUpcomingMode ? (
+                  "Upcoming bookings"
                 ) : activeDate === todayStr ? (
                   <>
                     Today
@@ -535,7 +601,11 @@ export default function AdminBookings() {
         {/* Scrollable bookings feed */}
         <section
           aria-label={
-            isGlobalMode ? "Matching bookings" : "Selected day bookings"
+            isGlobalMode
+              ? "Matching bookings"
+              : isUpcomingMode
+                ? "Upcoming bookings"
+                : "Selected day bookings"
           }
           className="lg:min-h-0 lg:overflow-y-auto"
         >
@@ -555,7 +625,11 @@ export default function AdminBookings() {
             <div className="px-4 pb-4 lg:px-6 lg:pb-6">
               {hasSearchOrFilters ? (
                 <EmptyStateCard
-                  message="No bookings match your search or filters."
+                  message={
+                    isUpcomingMode
+                      ? "No upcoming bookings match your search or filters."
+                      : "No bookings match your search or filters."
+                  }
                   action={
                     <button
                       type="button"
@@ -569,13 +643,39 @@ export default function AdminBookings() {
               ) : (
                 <EmptyStateCard
                   message={
-                    activeDate === todayStr
-                      ? "No bookings for today."
-                      : "No bookings for this day."
+                    isUpcomingMode
+                      ? "No upcoming bookings."
+                      : activeDate === todayStr
+                        ? "No bookings for today."
+                        : "No bookings for this day."
                   }
                 />
               )}
             </div>
+          ) : isUpcomingMode ? (
+            <>
+              <div className="hidden lg:block">
+                <BookingsTable
+                  bookings={upcomingFeedBookings}
+                  showDate
+                  onView={setViewingBooking}
+                  onUpdateStatus={handleUpdateStatus}
+                  onEdit={setEditingBooking}
+                />
+              </div>
+
+              <div className="space-y-3 px-4 pb-4 lg:hidden">
+                {upcomingFeedBookings.map((booking) => (
+                  <BookingCard
+                    key={booking.id}
+                    booking={booking}
+                    onUpdateStatus={handleUpdateStatus}
+                    onEdit={setEditingBooking}
+                    showDate
+                  />
+                ))}
+              </div>
+            </>
           ) : isGlobalMode ? (
             <>
               <div className="hidden lg:block">

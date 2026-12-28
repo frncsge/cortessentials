@@ -4,6 +4,7 @@ import { LuChevronDown } from "react-icons/lu";
 import ActionMenu, { type ActionMenuItem } from "./ActionMenu";
 
 type DetailCardProps = {
+  overline?: ReactNode;
   title: ReactNode;
   titleClassName?: string;
   status?: ReactNode;
@@ -17,6 +18,7 @@ type DetailCardProps = {
 };
 
 export default function DetailCard({
+  overline,
   title,
   titleClassName = "",
   status,
@@ -38,11 +40,18 @@ export default function DetailCard({
     >
       {/* Header: Title + Status badge + 3-dot ActionMenu */}
       <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2">
-        <p
-          className={`text-sm font-semibold text-dark truncate ${titleClassName}`.trim()}
-        >
-          {title}
-        </p>
+        <div className="min-w-0">
+          {overline && (
+            <p className="text-xs font-medium text-muted tabular-nums truncate">
+              {overline}
+            </p>
+          )}
+          <p
+            className={`text-sm font-semibold text-dark truncate ${titleClassName}`.trim()}
+          >
+            {title}
+          </p>
+        </div>
 
         {(status || actionMenu) && (
           <div className="flex items-center gap-1.5 shrink-0">

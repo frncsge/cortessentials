@@ -227,9 +227,13 @@ export default function BookingFilterBar({
           />
 
           <PopoverFooter
-            actionLabel={selectedDate ? "Reset to today" : "Jump to today"}
+            actionLabel={selectedDate ? "Clear date" : "Today"}
             onAction={() => {
-              onClearDate();
+              if (selectedDate) {
+                onClearDate();
+              } else {
+                onSelectDate(todayStr);
+              }
               setOpenPopover(null);
             }}
             onDone={() => setOpenPopover(null)}
