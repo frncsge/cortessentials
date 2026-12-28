@@ -13,6 +13,10 @@
   "triggers": {
     "crons": ["0 3 */5 * *"]
   },
+  "routes": [
+    { "pattern": "cortessentials.com", "custom_domain": true },
+    { "pattern": "www.cortessentials.com", "custom_domain": true }
+  ],
   "workers_dev": true,
   "preview_urls": true,
   "previews": {}
