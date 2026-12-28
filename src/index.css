@@ -39,6 +39,13 @@
   --color-warning-subtle: #fffbeb;
   --color-warning-border: #fde68a;
 
+  /* Blocked-time categorical palette (no red to stay distinct from Now needle) */
+  --color-block-amber: #f59e0b;
+  --color-block-sky: #0284c7;
+  --color-block-violet: #7c3aed;
+  --color-block-emerald: #059669;
+  --color-block-orange: #ea580c;
+
   --shadow-bar-up: 0 -4px 16px rgba(0, 0, 0, 0.04);
 
   /* Left/right page gutter: 20px on mobile → 64px on desktop */

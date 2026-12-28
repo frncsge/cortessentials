@@ -53,7 +53,10 @@ create table public.blocked_times (
   end_time time not null,
   reason text,
   created_at timestamptz not null default now(),
-  constraint valid_block_range check (end_time > start_time)
+  constraint valid_block_range check (end_time > start_time),
+  constraint no_overlapping_blocked_times exclude using gist (
+    tsrange(block_date + start_time, block_date + end_time, '[)') with &&
+  )
 );
 
 -- 5. BOOKINGS
