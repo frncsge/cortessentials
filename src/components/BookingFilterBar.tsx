@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LuCalendar, LuSearch, LuSlidersHorizontal, LuX } from "react-icons/lu";
 import { useDismiss } from "../hooks/useDismiss";
 import type { BookingStatus } from "../types/bookingType";
@@ -18,6 +18,8 @@ export type FilterServiceOption = {
 };
 
 type BookingFilterBarProps = {
+  leading?: ReactNode;
+  count?: ReactNode;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   selectedDate: string | null;
@@ -46,6 +48,8 @@ const STATUS_OPTIONS: { value: BookingStatus; label: string }[] = [
 ];
 
 export default function BookingFilterBar({
+  leading,
+  count,
   searchQuery,
   onSearchChange,
   selectedDate,
@@ -103,89 +107,103 @@ export default function BookingFilterBar({
   };
 
   return (
-    <div ref={containerRef} className="space-y-2.5">
-      <div ref={barRowRef} className="flex items-stretch gap-2">
-        {/* Search input */}
-        <div className="relative flex-1 min-w-0">
-          <LuSearch
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search client, phone, email, or notes..."
-            aria-label="Search bookings"
-            className={`input-field h-full pl-9! text-base sm:text-sm ${
-              searchQuery ? "pr-9!" : ""
+    <div ref={containerRef} className="space-y-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        {(leading || count) && (
+          <div className="flex items-baseline justify-between gap-3 min-w-0">
+            <div className="min-w-0">{leading}</div>
+            {count && <div className="shrink-0 lg:hidden">{count}</div>}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 w-full lg:w-auto">
+          {count && <div className="hidden lg:block shrink-0">{count}</div>}
+
+          <div
+            ref={barRowRef}
+            className="flex items-stretch gap-2 w-full lg:w-auto"
+          >
+          {/* Search input */}
+          <div className="relative flex-1 lg:flex-none lg:w-64 min-w-0">
+            <LuSearch
+              size={15}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search"
+              aria-label="Search bookings"
+              className={`w-full h-full rounded-lg pl-9 py-2 text-base sm:text-sm bg-surface-subtle border border-transparent text-dark placeholder:text-muted/75 focus:outline-none focus:border-border-hover transition ${
+                searchQuery ? "pr-8" : "pr-3"
+              }`}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange("")}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted hover:text-dark hover:bg-hover-subtle cursor-pointer transition"
+              >
+                <LuX size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Calendar date filter button */}
+          <button
+            ref={calendarButtonRef}
+            type="button"
+            onClick={handleToggleCalendar}
+            aria-label={
+              selectedDate
+                ? `Filter by date (${formatDisplayDate(selectedDate)})`
+                : "Filter by date"
+            }
+            title={
+              selectedDate
+                ? `Filtered date: ${formatDisplayDate(selectedDate)}`
+                : "Filter by date"
+            }
+            aria-expanded={openPopover === "calendar"}
+            aria-haspopup="dialog"
+            className={`btn-outline px-3! py-2! text-sm shrink-0 ${
+              selectedDate ? "border-dark!" : ""
             }`}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-muted hover:text-dark hover:bg-hover-subtle cursor-pointer transition"
-            >
-              <LuX size={15} />
-            </button>
-          )}
-        </div>
+          >
+            <LuCalendar size={15} aria-hidden="true" />
+            {selectedDate && (
+              <span className="hidden sm:inline tabular-nums">
+                {selectedDate === todayStr
+                  ? "Today"
+                  : formatCompactDate(selectedDate)}
+              </span>
+            )}
+          </button>
 
-        {/* Calendar date filter button */}
-        <button
-          ref={calendarButtonRef}
-          type="button"
-          onClick={handleToggleCalendar}
-          aria-label={
-            selectedDate
-              ? `Filter by date (${formatDisplayDate(selectedDate)})`
-              : "Filter by date"
-          }
-          title={
-            selectedDate
-              ? `Filtered date: ${formatDisplayDate(selectedDate)}`
-              : "Filter by date"
-          }
-          aria-expanded={openPopover === "calendar"}
-          aria-haspopup="dialog"
-          className={`btn-outline px-3! text-sm shrink-0 ${
-            selectedDate ? "border-dark!" : ""
-          }`}
-        >
-          <LuCalendar size={16} aria-hidden="true" />
-          {selectedDate && (
-            <span className="hidden sm:inline tabular-nums">
-              {selectedDate === todayStr
-                ? "Today"
-                : formatCompactDate(selectedDate)}
-            </span>
-          )}
-        </button>
-
-        {/* Filter button */}
-        <button
-          ref={filterButtonRef}
-          type="button"
-          onClick={() =>
-            setOpenPopover((prev) => (prev === "filter" ? null : "filter"))
-          }
-          aria-expanded={openPopover === "filter"}
-          aria-haspopup="dialog"
-          className={`btn-outline px-3.5! text-sm shrink-0 ${
-            activeFilterCount > 0 ? "border-dark!" : ""
-          }`}
-        >
-          <LuSlidersHorizontal size={15} aria-hidden="true" />
-          <span>Filter</span>
-          {activeFilterCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-dark text-light text-xs font-medium tabular-nums">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
+          {/* Filter button */}
+          <button
+            ref={filterButtonRef}
+            type="button"
+            onClick={() =>
+              setOpenPopover((prev) => (prev === "filter" ? null : "filter"))
+            }
+            aria-expanded={openPopover === "filter"}
+            aria-haspopup="dialog"
+            className={`btn-outline px-3.5! py-2! text-sm shrink-0 ${
+              activeFilterCount > 0 ? "border-dark!" : ""
+            }`}
+          >
+            <LuSlidersHorizontal size={15} aria-hidden="true" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-dark text-light text-xs font-medium tabular-nums">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
 
         {/* Anchored calendar popover */}
         <PopoverPanel
@@ -270,6 +288,8 @@ export default function BookingFilterBar({
             onDone={() => setOpenPopover(null)}
           />
         </PopoverPanel>
+          </div>
+        </div>
       </div>
 
       {/* Removable active filter chips */}

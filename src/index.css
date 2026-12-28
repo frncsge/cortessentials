@@ -13,18 +13,18 @@
   --color-dark-hover: #262626;
   --color-light: #ffffff;
   --color-canvas: #fafafa;
-  --color-surface-subtle: #f5f5f5;
+  --color-surface-subtle: #f7f7f7;
   --color-secondary: #525252;
   --color-muted: #666666;
-  --color-skeleton: rgba(0, 0, 0, 0.08);
+  --color-skeleton: rgba(0, 0, 0, 0.06);
 
-  /* Crisp hairline borders & interaction tints */
-  --color-border-subtle: rgba(0, 0, 0, 0.06);
-  --color-border-default: rgba(0, 0, 0, 0.08);
-  --color-border-strong: rgba(0, 0, 0, 0.14);
-  --color-border-hover: rgba(0, 0, 0, 0.25);
-  --color-hover-subtle: rgba(0, 0, 0, 0.04);
-  --color-separator: rgba(0, 0, 0, 0.22);
+  /* Crisp hairline borders & whisper-light interaction tints */
+  --color-border-subtle: rgba(0, 0, 0, 0.05);
+  --color-border-default: rgba(0, 0, 0, 0.07);
+  --color-border-strong: rgba(0, 0, 0, 0.1);
+  --color-border-hover: rgba(0, 0, 0, 0.18);
+  --color-hover-subtle: rgba(0, 0, 0, 0.025);
+  --color-separator: rgba(0, 0, 0, 0.2);
 
   /* Semantic status tokens (WCAG AA verified) */
   --color-success: #15803d;
@@ -66,11 +66,11 @@
 }
 
 @utility surface {
-  @apply bg-light border-border-subtle shadow-sm;
+  @apply bg-light border-border-subtle;
 }
 
 @utility card {
-  @apply bg-light border border-border-default shadow-sm rounded-xl overflow-hidden;
+  @apply bg-light rounded-xl overflow-hidden;
 }
 
 @utility admin-heading {
@@ -86,11 +86,11 @@
 }
 
 @utility btn-outline {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 bg-light text-dark border border-border-strong shadow-xs font-medium cursor-pointer hover:bg-hover-subtle hover:border-border-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-light disabled:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 bg-light text-dark border border-border-strong font-medium cursor-pointer hover:bg-hover-subtle hover:border-border-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-light disabled:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
 }
 
 @utility input-field {
-  @apply w-full rounded-lg px-3.5 py-2.5 bg-light border border-border-strong shadow-2xs text-dark placeholder:text-muted/75 focus:outline-none focus:border-dark focus:ring-2 focus:ring-dark/10 transition;
+  @apply w-full rounded-lg px-3.5 py-2.5 bg-light border border-border-strong text-dark placeholder:text-muted/75 focus:outline-none focus:border-dark focus:ring-2 focus:ring-dark/10 transition;
 }
 
 @utility input-field-error {

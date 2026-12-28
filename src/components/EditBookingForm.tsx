@@ -12,7 +12,6 @@ import {
   timeToMinutes,
 } from "../utils/time";
 import Calendar from "./Calendar";
-import { FormTextarea } from "./FormField";
 import { ModalBody, ModalFooter } from "./Modal";
 import PopoverPanel from "./PopoverPanel";
 
@@ -335,19 +334,18 @@ export default function EditBookingForm({
       noValidate
       className="flex flex-col min-h-0 flex-1"
     >
-      <ModalBody className="space-y-5">
-        {/* Date & Time */}
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Custom Calendar Date Picker */}
-            <div ref={datePickerRef} className="space-y-1 min-w-0">
-              <label
-                htmlFor="edit-booking-date"
-                className="block text-sm font-medium"
-              >
-                Date
-              </label>
+      <ModalBody className="space-y-4">
+        <div className="space-y-4 text-sm">
+          {/* Date */}
+          <div
+            ref={datePickerRef}
+            className="grid grid-cols-1 sm:grid-cols-[6.5rem_1fr] gap-2 sm:gap-3 sm:items-center"
+          >
+            <label htmlFor="edit-booking-date" className="text-muted">
+              Date
+            </label>
 
+            <div className="min-w-0 space-y-1">
               <button
                 ref={dateButtonRef}
                 id="edit-booking-date"
@@ -356,9 +354,13 @@ export default function EditBookingForm({
                 aria-expanded={isDatePickerOpen}
                 aria-haspopup="dialog"
                 aria-invalid={Boolean(fieldErrors.date)}
-                className={`input-field flex items-center justify-between gap-2 text-left text-base sm:text-sm cursor-pointer ${
-                  isDatePickerOpen ? "border-dark ring-2 ring-dark/10" : ""
-                } ${fieldErrors.date ? "input-field-error" : ""}`}
+                className={`w-full rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-left text-base sm:text-sm bg-surface-subtle border text-dark cursor-pointer focus:outline-none transition ${
+                  fieldErrors.date
+                    ? "border-danger"
+                    : isDatePickerOpen
+                      ? "border-border-hover"
+                      : "border-transparent hover:border-border-default"
+                }`}
               >
                 <span className="truncate tabular-nums">
                   {bookingDate
@@ -397,125 +399,137 @@ export default function EditBookingForm({
                 />
               </PopoverPanel>
             </div>
+          </div>
 
-            {/* Start Time + live computed end time */}
-            <div className="space-y-1 min-w-0">
-              <label
-                htmlFor="edit-booking-time"
-                className="block text-sm font-medium"
-              >
-                Time
-              </label>
+          {/* Time */}
+          <div className="grid grid-cols-1 sm:grid-cols-[6.5rem_1fr] gap-2 sm:gap-3 sm:items-start">
+            <label
+              htmlFor="edit-booking-time"
+              className="text-muted sm:pt-2"
+            >
+              Time
+            </label>
 
-              <div className="flex items-center gap-2">
-                <input
-                  ref={timeRef}
-                  id="edit-booking-time"
-                  type="time"
-                  value={startTime}
-                  aria-invalid={Boolean(fieldErrors.time)}
-                  onChange={(e) => {
-                    setStartTime(e.target.value);
-                    clearFieldError("time");
-                  }}
-                  className={`input-field px-3! flex-1 min-w-0 text-base sm:text-sm appearance-none ${
-                    fieldErrors.time ? "input-field-error" : ""
-                  }`}
-                />
-                {hasValidEndTime && (
-                  <span className="text-sm text-muted tabular-nums whitespace-nowrap shrink-0">
-                    – {formatTime(endTime)}
-                  </span>
+            <div className="min-w-0 space-y-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5">
+                  <input
+                    ref={timeRef}
+                    id="edit-booking-time"
+                    type="time"
+                    value={startTime}
+                    aria-invalid={Boolean(fieldErrors.time)}
+                    onChange={(e) => {
+                      setStartTime(e.target.value);
+                      clearFieldError("time");
+                    }}
+                    className={`rounded-lg px-3 py-2 w-auto text-base sm:text-sm bg-surface-subtle border text-dark tabular-nums appearance-none focus:outline-none transition ${
+                      fieldErrors.time
+                        ? "border-danger"
+                        : "border-transparent focus:border-border-hover"
+                    }`}
+                  />
+                  {hasValidEndTime && (
+                    <span className="text-sm text-muted tabular-nums whitespace-nowrap shrink-0">
+                      – {formatTime(endTime)}
+                    </span>
+                  )}
+                </div>
+
+                {fieldErrors.time && (
+                  <p className="text-xs text-danger">{fieldErrors.time}</p>
                 )}
               </div>
 
-              {fieldErrors.time && (
-                <p className="text-xs text-danger">{fieldErrors.time}</p>
+              {/* Soft Schedule & Conflict Warnings */}
+              {warnings.length > 0 && (
+                <div className="space-y-1 pt-0.5 text-xs text-warning">
+                  {warnings.map((warning, idx) => (
+                    <p
+                      key={idx}
+                      className="flex items-start gap-1.5 leading-relaxed"
+                    >
+                      <LuTriangleAlert
+                        size={13}
+                        aria-hidden="true"
+                        className="shrink-0 mt-0.5"
+                      />
+                      <span>{warning}</span>
+                    </p>
+                  ))}
+                </div>
               )}
             </div>
           </div>
 
-          {/* Soft Schedule & Conflict Warnings */}
-          {warnings.length > 0 && (
-            <div className="rounded-lg bg-warning-subtle border border-warning-border px-3.5 py-2.5 text-xs text-warning space-y-1">
-              <p className="font-medium flex items-center gap-1.5">
-                <LuTriangleAlert size={14} className="shrink-0" />
-                Heads up
+          {/* Services (flat hairline-divided list, no nested box) */}
+          <div className="grid grid-cols-1 sm:grid-cols-[6.5rem_1fr] gap-2 sm:gap-3 sm:items-start">
+            <div className="flex items-baseline justify-between sm:block sm:pt-1.5">
+              <span className="text-muted">Services</span>
+              <p className="text-xs text-muted/80 tabular-nums sm:mt-0.5">
+                {selectedServices.length} selected
               </p>
-              <ul className="list-disc list-inside space-y-0.5">
-                {warnings.map((warning, idx) => (
-                  <li key={idx}>{warning}</li>
-                ))}
-              </ul>
             </div>
-          )}
-        </div>
 
-        {/* Services Grouped Multi-Select */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-dark">Services</span>
-            <span className="text-xs text-muted tabular-nums">
-              {selectedServices.length} selected
-            </span>
+            <div className="divide-y divide-border-subtle -my-1.5 min-w-0">
+              {selectableServices.map((item) => {
+                const checked = selectedServices.some((s) => s.id === item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleToggleService(item)}
+                    aria-pressed={checked}
+                    className="w-full text-left py-2.5 px-2 -mx-2 rounded-lg text-sm flex items-center justify-between gap-3 bg-light hover:bg-hover-subtle cursor-pointer transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${
+                          checked
+                            ? "bg-dark text-light border-dark"
+                            : "border-border-hover bg-light"
+                        }`}
+                      >
+                        {checked && <LuCheck size={11} />}
+                      </span>
+                      <span
+                        className={`truncate ${
+                          checked ? "font-medium text-dark" : "text-secondary"
+                        }`}
+                      >
+                        {item.name}
+                      </span>
+                    </span>
+                    <span className="text-xs text-muted shrink-0 tabular-nums">
+                      {formatDuration(item.duration)} · ₱{item.price}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="rounded-xl border border-border-default divide-y divide-border-subtle overflow-hidden bg-light">
-            {selectableServices.map((item) => {
-              const checked = selectedServices.some((s) => s.id === item.id);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleToggleService(item)}
-                  aria-pressed={checked}
-                  className={`w-full text-left px-3.5 py-2.5 text-sm flex items-center justify-between gap-3 cursor-pointer transition ${
-                    checked
-                      ? "bg-surface-subtle"
-                      : "bg-light hover:bg-hover-subtle"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${
-                        checked
-                          ? "bg-dark text-light border-dark"
-                          : "border-border-hover bg-light"
-                      }`}
-                    >
-                      {checked && <LuCheck size={11} />}
-                    </span>
-                    <span
-                      className={`truncate ${
-                        checked
-                          ? "font-medium text-dark"
-                          : "text-secondary"
-                      }`}
-                    >
-                      {item.name}
-                    </span>
-                  </span>
-                  <span className="text-xs text-muted shrink-0 tabular-nums">
-                    {formatDuration(item.duration)} · ₱{item.price}
-                  </span>
-                </button>
-              );
-            })}
+          {/* Notes */}
+          <div className="grid grid-cols-1 sm:grid-cols-[6.5rem_1fr] gap-2 sm:gap-3 sm:items-start">
+            <label
+              htmlFor="edit-booking-notes"
+              className="text-muted sm:pt-2"
+            >
+              Notes
+            </label>
+
+            <textarea
+              id="edit-booking-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional note for this booking..."
+              className="w-full rounded-lg px-3 py-2 text-base sm:text-sm bg-surface-subtle border border-transparent text-dark placeholder:text-muted/75 resize-none focus:outline-none focus:border-border-hover transition"
+            />
           </div>
         </div>
 
-        {/* Notes */}
-        <FormTextarea
-          id="edit-booking-notes"
-          label="Notes"
-          optional
-          rows={2}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Add a note for this booking..."
-        />
-
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <p className="pt-2 text-xs text-danger">{error}</p>}
       </ModalBody>
 
       <ModalFooter>
