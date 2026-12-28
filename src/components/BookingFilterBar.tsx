@@ -136,8 +136,8 @@ export default function BookingFilterBar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search"
               aria-label="Search bookings"
-              className={`w-full h-full rounded-lg pl-9 py-2 text-base sm:text-sm bg-surface-subtle border border-transparent text-dark placeholder:text-muted/75 focus:outline-none focus:border-border-hover transition ${
-                searchQuery ? "pr-8" : "pr-3"
+              className={`input-subtle w-full h-full pl-9! ${
+                searchQuery ? "pr-8!" : ""
               }`}
             />
             {searchQuery && (

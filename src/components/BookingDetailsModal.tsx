@@ -1,6 +1,7 @@
 import type { Booking, BookingStatus } from "../types/bookingType";
 import { formatDisplayDate } from "../utils/date";
 import { formatDuration, formatTime } from "../utils/time";
+import DetailRow from "./DetailRow";
 import Modal, { ModalBody, ModalFooter } from "./Modal";
 import StatusBadge from "./StatusBadge";
 
@@ -44,75 +45,79 @@ export default function BookingDetailsModal({
         <>
           <ModalBody className="py-2!">
             <dl className="divide-y divide-border-subtle text-sm">
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-center">
-                <dt className="text-muted">Status</dt>
-                <dd>
-                  <StatusBadge status={booking.status} />
-                </dd>
-              </div>
+              <DetailRow label="Status" align="center" className="py-3">
+                <StatusBadge status={booking.status} />
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                <dt className="text-muted">Client</dt>
-                <dd className="font-medium text-dark min-w-0 break-words">
-                  {booking.client_name}
-                </dd>
-              </div>
+              <DetailRow
+                label="Client"
+                className="py-3"
+                valueClassName="font-medium text-dark break-words"
+              >
+                {booking.client_name}
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                <dt className="text-muted">Phone</dt>
-                <dd className="text-secondary tabular-nums min-w-0 break-words">
-                  {booking.client_phone}
-                </dd>
-              </div>
+              <DetailRow
+                label="Phone"
+                className="py-3"
+                valueClassName="text-secondary tabular-nums break-words"
+              >
+                {booking.client_phone}
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                <dt className="text-muted">Email</dt>
-                <dd className="text-secondary min-w-0 break-all">
-                  {booking.client_email}
-                </dd>
-              </div>
+              <DetailRow
+                label="Email"
+                className="py-3"
+                valueClassName="text-secondary break-all"
+              >
+                {booking.client_email}
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                <dt className="text-muted">Duration</dt>
-                <dd className="text-secondary tabular-nums">
-                  {formatDuration(booking.total_duration_minutes)}
-                </dd>
-              </div>
+              <DetailRow
+                label="Duration"
+                className="py-3"
+                valueClassName="text-secondary tabular-nums"
+              >
+                {formatDuration(booking.total_duration_minutes)}
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                <dt className="text-muted">Services</dt>
-                <dd className="space-y-1.5 min-w-0">
-                  {booking.services.map((service) => (
-                    <div
-                      key={service.id}
-                      className="flex items-baseline justify-between gap-3"
-                    >
-                      <span className="text-secondary truncate">
-                        {service.name}
-                      </span>
-                      <span className="text-muted tabular-nums shrink-0">
-                        ₱{service.price}
-                      </span>
-                    </div>
-                  ))}
-                </dd>
-              </div>
+              <DetailRow
+                label="Services"
+                className="py-3"
+                valueClassName="space-y-1.5"
+              >
+                {booking.services.map((service) => (
+                  <div
+                    key={service.id}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="text-secondary truncate">
+                      {service.name}
+                    </span>
+                    <span className="text-muted tabular-nums shrink-0">
+                      ₱{service.price}
+                    </span>
+                  </div>
+                ))}
+              </DetailRow>
 
               {booking.notes && (
-                <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                  <dt className="text-muted">Notes</dt>
-                  <dd className="text-secondary italic min-w-0 break-words leading-relaxed">
-                    &ldquo;{booking.notes}&rdquo;
-                  </dd>
-                </div>
+                <DetailRow
+                  label="Notes"
+                  className="py-3"
+                  valueClassName="text-secondary italic break-words leading-relaxed"
+                >
+                  &ldquo;{booking.notes}&rdquo;
+                </DetailRow>
               )}
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 items-baseline">
-                <dt className="text-muted">Total</dt>
-                <dd className="font-medium text-dark tabular-nums">
-                  ₱{booking.total_price}
-                </dd>
-              </div>
+              <DetailRow
+                label="Total"
+                className="py-3"
+                valueClassName="font-medium text-dark tabular-nums"
+              >
+                ₱{booking.total_price}
+              </DetailRow>
             </dl>
           </ModalBody>
 

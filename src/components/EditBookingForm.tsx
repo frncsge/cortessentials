@@ -354,12 +354,12 @@ export default function EditBookingForm({
                 aria-expanded={isDatePickerOpen}
                 aria-haspopup="dialog"
                 aria-invalid={Boolean(fieldErrors.date)}
-                className={`w-full rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-left text-base sm:text-sm bg-surface-subtle border text-dark cursor-pointer focus:outline-none transition ${
+                className={`input-subtle w-full flex items-center justify-between gap-2 text-left cursor-pointer ${
                   fieldErrors.date
-                    ? "border-danger"
+                    ? "border-danger!"
                     : isDatePickerOpen
-                      ? "border-border-hover"
-                      : "border-transparent hover:border-border-default"
+                      ? "border-border-hover!"
+                      : "hover:border-border-default"
                 }`}
               >
                 <span className="truncate tabular-nums">
@@ -423,10 +423,8 @@ export default function EditBookingForm({
                       setStartTime(e.target.value);
                       clearFieldError("time");
                     }}
-                    className={`rounded-lg px-3 py-2 w-auto text-base sm:text-sm bg-surface-subtle border text-dark tabular-nums appearance-none focus:outline-none transition ${
-                      fieldErrors.time
-                        ? "border-danger"
-                        : "border-transparent focus:border-border-hover"
+                    className={`input-subtle w-auto tabular-nums appearance-none ${
+                      fieldErrors.time ? "border-danger!" : ""
                     }`}
                   />
                   {hasValidEndTime && (
@@ -524,7 +522,7 @@ export default function EditBookingForm({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Optional note for this booking..."
-              className="w-full rounded-lg px-3 py-2 text-base sm:text-sm bg-surface-subtle border border-transparent text-dark placeholder:text-muted/75 resize-none focus:outline-none focus:border-border-hover transition"
+              className="input-subtle w-full resize-none"
             />
           </div>
         </div>

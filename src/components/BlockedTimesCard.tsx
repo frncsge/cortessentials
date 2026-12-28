@@ -10,6 +10,8 @@ import { Skeleton } from "./Skeleton";
 
 const PREFERRED_START_MIN = 12 * 60; // 12:00 PM
 const PREFERRED_END_MIN = 13 * 60; // 1:00 PM
+const DEFAULT_START_TIME = minutesToTime(PREFERRED_START_MIN);
+const DEFAULT_END_TIME = minutesToTime(PREFERRED_END_MIN);
 const DEFAULT_BLOCK_DURATION = 60;
 
 function findOverlappingBlock(
@@ -32,13 +34,13 @@ function getDefaultBlockRange(
   blockedTimes: BlockedTime[],
 ): { start: string; end: string } {
   if (!openTime || !closeTime) {
-    return { start: "12:00", end: "13:00" };
+    return { start: DEFAULT_START_TIME, end: DEFAULT_END_TIME };
   }
 
   const openMin = timeToMinutes(openTime);
   const closeMin = timeToMinutes(closeTime);
   if (closeMin <= openMin) {
-    return { start: "12:00", end: "13:00" };
+    return { start: DEFAULT_START_TIME, end: DEFAULT_END_TIME };
   }
 
   if (
@@ -46,7 +48,7 @@ function getDefaultBlockRange(
     PREFERRED_END_MIN <= closeMin &&
     !findOverlappingBlock(PREFERRED_START_MIN, PREFERRED_END_MIN, blockedTimes)
   ) {
-    return { start: "12:00", end: "13:00" };
+    return { start: DEFAULT_START_TIME, end: DEFAULT_END_TIME };
   }
 
   const clampedBlocks = blockedTimes
@@ -113,8 +115,8 @@ export default function BlockedTimesCard({
   onDelete,
 }: BlockedTimesCardProps) {
   const [isAdding, setIsAdding] = useState(false);
-  const [startTime, setStartTime] = useState("12:00");
-  const [endTime, setEndTime] = useState("13:00");
+  const [startTime, setStartTime] = useState(DEFAULT_START_TIME);
+  const [endTime, setEndTime] = useState(DEFAULT_END_TIME);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);

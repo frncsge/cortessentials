@@ -93,6 +93,10 @@
   @apply w-full rounded-lg px-3.5 py-2.5 bg-light border border-border-strong text-dark placeholder:text-muted/75 focus:outline-none focus:border-dark focus:ring-2 focus:ring-dark/10 transition;
 }
 
+@utility input-subtle {
+  @apply rounded-lg px-3 py-2 text-base sm:text-sm bg-surface-subtle border border-transparent text-dark placeholder:text-muted/75 focus:outline-none focus:border-border-hover transition;
+}
+
 @utility input-field-error {
   @apply border-danger focus:border-danger focus:ring-danger/15;
 }

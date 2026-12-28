@@ -1,8 +1,8 @@
-import { LuBan, LuCheck, LuEye, LuPencil } from "react-icons/lu";
 import type { Booking, BookingStatus } from "../types/bookingType";
 import { formatCompactDate } from "../utils/date";
 import { formatTime } from "../utils/time";
-import ActionMenu, { type ActionMenuItem } from "./ActionMenu";
+import ActionMenu from "./ActionMenu";
+import { buildBookingActionItems } from "./bookingActions";
 import StatusBadge from "./StatusBadge";
 
 type BookingsTableProps = {
@@ -25,34 +25,12 @@ export default function BookingsTable({
   const renderRow = (booking: Booking) => {
     const servicesText = booking.services.map((s) => s.name).join(", ");
 
-    const actionItems: ActionMenuItem[] = [
-      {
-        label: "View details",
-        icon: <LuEye size={15} />,
-        onClick: () => onView(booking),
-      },
-      ...(booking.status === "confirmed"
-        ? [
-            {
-              label: "Mark as completed",
-              icon: <LuCheck size={15} />,
-              onClick: () => onUpdateStatus(booking.id, "completed"),
-            },
-            {
-              label: "Edit booking",
-              icon: <LuPencil size={15} />,
-              onClick: () => onEdit(booking),
-            },
-            {
-              label: "Cancel booking",
-              icon: <LuBan size={15} />,
-              tone: "danger" as const,
-              separatorBefore: true,
-              onClick: () => onUpdateStatus(booking.id, "cancelled"),
-            },
-          ]
-        : []),
-    ];
+    const actionItems = buildBookingActionItems({
+      booking,
+      onView,
+      onUpdateStatus,
+      onEdit,
+    });
 
     const cellBorder = "border-b border-border-subtle group-last:border-b-0";
 

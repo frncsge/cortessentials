@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { AnimatePresence, easeOut, motion, useReducedMotion } from "motion/react";
-import { LuBan, LuCheck, LuChevronDown, LuPencil } from "react-icons/lu";
+import { LuChevronDown } from "react-icons/lu";
 import { formatCompactDate } from "../utils/date";
 import { formatDuration, formatTime } from "../utils/time";
 import type { Booking, BookingStatus } from "../types/bookingType";
-import ActionMenu, { type ActionMenuItem } from "./ActionMenu";
+import ActionMenu from "./ActionMenu";
+import { buildBookingActionItems } from "./bookingActions";
+import DetailRow from "./DetailRow";
 import StatusBadge from "./StatusBadge";
 
 type BookingCardProps = {
@@ -23,28 +25,11 @@ export default function BookingCard({
   const [isExpanded, setIsExpanded] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
-  const actionItems: ActionMenuItem[] =
-    booking.status === "confirmed"
-      ? [
-          {
-            label: "Mark as completed",
-            icon: <LuCheck size={15} />,
-            onClick: () => onUpdateStatus(booking.id, "completed"),
-          },
-          {
-            label: "Edit booking",
-            icon: <LuPencil size={15} />,
-            onClick: () => onEdit(booking),
-          },
-          {
-            label: "Cancel booking",
-            icon: <LuBan size={15} />,
-            tone: "danger",
-            separatorBefore: true,
-            onClick: () => onUpdateStatus(booking.id, "cancelled"),
-          },
-        ]
-      : [];
+  const actionItems = buildBookingActionItems({
+    booking,
+    onUpdateStatus,
+    onEdit,
+  });
 
   return (
     <article className="card border border-border-default overflow-hidden">
@@ -71,26 +56,29 @@ export default function BookingCard({
 
       {/* Key-value detail rows */}
       <dl className="divide-y divide-border-subtle text-sm">
-        <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-          <dt className="text-muted">Client</dt>
-          <dd className="font-medium text-dark min-w-0 break-words">
-            {booking.client_name}
-          </dd>
-        </div>
+        <DetailRow
+          label="Client"
+          className="px-4 py-2.5"
+          valueClassName="font-medium text-dark break-words"
+        >
+          {booking.client_name}
+        </DetailRow>
 
-        <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-          <dt className="text-muted">Services</dt>
-          <dd className="text-secondary min-w-0 break-words">
-            {booking.services.map((s) => s.name).join(", ")}
-          </dd>
-        </div>
+        <DetailRow
+          label="Services"
+          className="px-4 py-2.5"
+          valueClassName="text-secondary break-words"
+        >
+          {booking.services.map((s) => s.name).join(", ")}
+        </DetailRow>
 
-        <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-          <dt className="text-muted">Total</dt>
-          <dd className="text-secondary tabular-nums">
-            ₱{booking.total_price}
-          </dd>
-        </div>
+        <DetailRow
+          label="Total"
+          className="px-4 py-2.5"
+          valueClassName="text-secondary tabular-nums"
+        >
+          ₱{booking.total_price}
+        </DetailRow>
       </dl>
 
       <AnimatePresence initial={false}>
@@ -115,34 +103,38 @@ export default function BookingCard({
             className="overflow-hidden border-t border-border-subtle"
           >
             <dl className="divide-y divide-border-subtle text-sm">
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-                <dt className="text-muted">Duration</dt>
-                <dd className="text-secondary tabular-nums">
-                  {formatDuration(booking.total_duration_minutes)}
-                </dd>
-              </div>
+              <DetailRow
+                label="Duration"
+                className="px-4 py-2.5"
+                valueClassName="text-secondary tabular-nums"
+              >
+                {formatDuration(booking.total_duration_minutes)}
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-                <dt className="text-muted">Phone</dt>
-                <dd className="text-secondary tabular-nums min-w-0 break-words">
-                  {booking.client_phone}
-                </dd>
-              </div>
+              <DetailRow
+                label="Phone"
+                className="px-4 py-2.5"
+                valueClassName="text-secondary tabular-nums break-words"
+              >
+                {booking.client_phone}
+              </DetailRow>
 
-              <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-                <dt className="text-muted">Email</dt>
-                <dd className="text-secondary min-w-0 break-all">
-                  {booking.client_email}
-                </dd>
-              </div>
+              <DetailRow
+                label="Email"
+                className="px-4 py-2.5"
+                valueClassName="text-secondary break-all"
+              >
+                {booking.client_email}
+              </DetailRow>
 
               {booking.notes && (
-                <div className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-2.5 items-baseline">
-                  <dt className="text-muted">Notes</dt>
-                  <dd className="text-secondary italic min-w-0 break-words">
-                    &ldquo;{booking.notes}&rdquo;
-                  </dd>
-                </div>
+                <DetailRow
+                  label="Notes"
+                  className="px-4 py-2.5"
+                  valueClassName="text-secondary italic break-words"
+                >
+                  &ldquo;{booking.notes}&rdquo;
+                </DetailRow>
               )}
             </dl>
           </motion.div>
