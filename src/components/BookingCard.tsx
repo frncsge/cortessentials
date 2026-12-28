@@ -30,17 +30,8 @@ export default function BookingCard({
   return (
     <DetailCard
       dashed={isPast}
-      title={
-        <>
-          {showDate && (
-            <>
-              {formatCompactDate(booking.booking_date)}
-              <span className="text-muted font-normal"> · </span>
-            </>
-          )}
-          {formatTime(booking.start_time)} – {formatTime(booking.end_time)}
-        </>
-      }
+      overline={showDate ? formatCompactDate(booking.booking_date) : undefined}
+      title={`${formatTime(booking.start_time)} – ${formatTime(booking.end_time)}`}
       titleClassName="tabular-nums"
       status={<StatusBadge status={booking.status} />}
       actionMenu={{

@@ -10,7 +10,6 @@ import {
   getDateGroupLabel,
   type NotificationDateGroup,
 } from "../utils/date";
-import { formatTime } from "../utils/time";
 import PopoverPanel from "./PopoverPanel";
 import { Skeleton } from "./Skeleton";
 
@@ -34,10 +33,9 @@ function NotificationSkeletonRows() {
       <span className="sr-only">Loading notifications...</span>
       {[1, 2, 3].map((n) => (
         <div key={n} className="px-4 py-3 flex items-start gap-3" aria-hidden="true">
-          <Skeleton className="w-9 h-9 rounded-lg shrink-0" />
-          <div className="flex-1 space-y-2 min-w-0">
+          <Skeleton className="w-8 h-8 rounded-lg shrink-0" />
+          <div className="flex-1 space-y-2 min-w-0 pt-0.5">
             <Skeleton className="h-3.5 w-4/5" />
-            <Skeleton className="h-6 w-44 rounded-md" />
             <Skeleton className="h-3 w-16" />
           </div>
         </div>
@@ -205,13 +203,6 @@ export default function NotificationBell({
                   <div className="divide-y divide-border-subtle">
                     {group.items.map((notification) => {
                       const { metadata } = notification;
-                      const serviceNames = Array.isArray(metadata.service_names)
-                        ? metadata.service_names
-                        : [];
-                      const servicesLabel =
-                        serviceNames.length > 0
-                          ? serviceNames.join(", ")
-                          : "an appointment";
                       const crossesYear =
                         Boolean(metadata.booking_date) &&
                         metadata.booking_date.slice(0, 4) !== currentYear;
@@ -223,65 +214,35 @@ export default function NotificationBell({
                           onClick={() => handleNotificationClick(notification)}
                           className="w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-hover-subtle focus-visible:outline-none focus-visible:bg-hover-subtle cursor-pointer transition-colors"
                         >
-                          <span className="relative shrink-0 mt-0.5 w-9 h-9 rounded-lg bg-surface-subtle border border-border-default inline-flex items-center justify-center text-dark">
+                          <span className="relative shrink-0 mt-0.5 w-8 h-8 inline-flex items-center justify-center text-dark">
                             <LuCalendarPlus size={16} aria-hidden="true" />
                             {!notification.is_read && (
                               <span
                                 aria-label="Unread"
-                                className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-danger ring-2 ring-light"
+                                className="absolute top-0.5 left-0.5 w-2 h-2 rounded-full bg-danger ring-2 ring-light"
                               />
                             )}
                           </span>
 
-                          <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="min-w-0 flex-1 space-y-1">
                             <p className="text-sm leading-snug text-secondary break-words">
                               <span className="font-semibold text-dark">
                                 {metadata.client_name}
                               </span>{" "}
-                              booked{" "}
-                              <span className="font-medium text-dark">
-                                {servicesLabel}
-                              </span>
+                              {metadata.booking_date ? (
+                                <>
+                                  booked a slot for{" "}
+                                  <span className="font-medium text-dark tabular-nums">
+                                    {formatCompactDate(
+                                      metadata.booking_date,
+                                      crossesYear,
+                                    )}
+                                  </span>
+                                </>
+                              ) : (
+                                "booked a slot"
+                              )}
                             </p>
-
-                            {metadata.booking_date && metadata.start_time && (
-                              <div className="inline-flex items-center flex-wrap gap-x-1.5 gap-y-0.5 rounded-md bg-surface-subtle px-2 py-1 text-xs text-secondary tabular-nums">
-                                <span>
-                                  {formatCompactDate(
-                                    metadata.booking_date,
-                                    crossesYear,
-                                  )}
-                                </span>
-                                <span aria-hidden="true" className="text-muted">
-                                  ·
-                                </span>
-                                <span>
-                                  {formatTime(metadata.start_time)}
-                                  {metadata.end_time
-                                    ? ` – ${formatTime(metadata.end_time)}`
-                                    : ""}
-                                </span>
-                                {metadata.total_price !== undefined && (
-                                  <>
-                                    <span
-                                      aria-hidden="true"
-                                      className="text-muted"
-                                    >
-                                      ·
-                                    </span>
-                                    <span className="font-medium text-dark">
-                                      ₱{metadata.total_price}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            )}
-
-                            {metadata.notes && (
-                              <p className="rounded-md border border-border-default bg-light px-2.5 py-1.5 text-xs text-secondary italic line-clamp-2 break-words">
-                                &ldquo;{metadata.notes}&rdquo;
-                              </p>
-                            )}
 
                             <p className="text-xs text-muted tabular-nums">
                               {formatRelativeNotificationTime(
