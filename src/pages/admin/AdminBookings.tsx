@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ADMIN_SESSION_KEYS,
@@ -13,6 +14,7 @@ import {
 } from "../../utils/date";
 import type { Booking, BookingStatus } from "../../types/bookingType";
 import { supabase } from "../../lib/supabase";
+import AdminPageHeader from "../../components/AdminPageHeader";
 import BookingFilterBar, {
   type FilterServiceOption,
 } from "../../components/BookingFilterBar";
@@ -105,6 +107,8 @@ async function fetchAllAdminBookings(): Promise<Booking[]> {
 
 export default function AdminBookings() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusBookingId = searchParams.get("booking");
   const [todayStr] = useState(() => toDateString(new Date()));
   const [filters, setFilters] = useSessionState<PersistedBookingFilters>(
     ADMIN_SESSION_KEYS.bookingsFilters,
@@ -119,6 +123,54 @@ export default function AdminBookings() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+
+  // Open a specific booking when navigated here from a notification
+  useEffect(() => {
+    if (!focusBookingId) return;
+    let cancelled = false;
+
+    const openBookingFromNotification = async () => {
+      const { data, error } = await supabase
+        .from("bookings")
+        .select("*")
+        .eq("id", focusBookingId)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (!error && data) {
+        const booking = data as Booking;
+        const nextExplicitDate =
+          booking.booking_date === todayStr ? null : booking.booking_date;
+
+        setFilters({
+          ...DEFAULT_BOOKING_FILTERS,
+          explicitDate: nextExplicitDate,
+        });
+        setCalendarMonth(getMonthStart(booking.booking_date));
+        setViewingBooking(booking);
+
+        queryClient.invalidateQueries({
+          queryKey: ["admin", "bookings", "day", booking.booking_date],
+        });
+      }
+
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("booking");
+          return next;
+        },
+        { replace: true },
+      );
+    };
+
+    void openBookingFromNotification();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [focusBookingId, queryClient, setFilters, setSearchParams, todayStr]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const hasSearchOrFilters =
@@ -434,7 +486,9 @@ export default function AdminBookings() {
 
   return (
     <div className="max-w-6xl space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:flex-1 lg:min-h-0">
-      <h1 className="admin-heading shrink-0">Bookings</h1>
+      <AdminPageHeader>
+        <h1 className="admin-heading">Bookings</h1>
+      </AdminPageHeader>
 
       {/* Unified white card container across mobile and desktop */}
       <div className="bg-light rounded-2xl overflow-hidden lg:flex lg:flex-col lg:min-h-0 lg:mb-10">

@@ -4,8 +4,10 @@ import { LuCalendarCheck, LuClock, LuScissors, LuLogOut } from "react-icons/lu";
 import { supabase } from "../lib/supabase";
 import { queryClient } from "../lib/queryClient";
 import { clearAdminSessionState } from "../hooks/useSessionState";
+import { useNotificationsRealtime } from "../hooks/useNotifications";
 import { FiSidebar } from "react-icons/fi";
 import { useState } from "react";
+import NotificationBell from "./NotificationBell";
 import TopLoadingBar from "./TopLoadingBar";
 
 type AdminNavItem = {
@@ -22,6 +24,7 @@ const adminLinks: AdminNavItem[] = [
 ];
 
 export default function AdminLayout() {
+  useNotificationsRealtime();
   const isBookingsPage = Boolean(useMatch({ path: "/admin", end: true }));
   const [openMenu, setOpenMenu] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -70,7 +73,7 @@ export default function AdminLayout() {
               }
               onClick={() => openMenu && toggleMenu(false)}
             >
-              <link.icon size={18} />
+              <link.icon size={15} />
               {link.label}
             </NavLink>
           ))}
@@ -80,21 +83,25 @@ export default function AdminLayout() {
           className="mt-auto flex items-center gap-3 px-3 py-2.5 text-muted hover:text-dark cursor-pointer transition"
           onClick={handleLogout}
         >
-          <LuLogOut size={18} />
+          <LuLogOut size={15} />
           Logout
         </button>
       </aside>
 
-      <header className="md:hidden h-14 sticky top-0 z-30 border-b surface px-6 flex items-center">
+      <header className="md:hidden h-14 sticky top-0 z-30 border-b surface px-6 flex items-center justify-between">
         <button
           type="button"
           onClick={() => toggleMenu(true)}
           aria-label="Open menu"
           aria-expanded={openMenu}
-          className="p-2.5 -ml-2.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="inline-flex items-center justify-center w-9 h-9 -ml-2 rounded-lg text-dark hover:bg-hover-subtle active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
         >
-          <FiSidebar size={20} />
+          <FiSidebar size={15} />
         </button>
+
+        <div className="-mr-2">
+          <NotificationBell align="right" />
+        </div>
       </header>
 
       {openMenu && (

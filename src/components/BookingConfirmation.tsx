@@ -129,13 +129,13 @@ export default function BookingConfirmation({
         {...fadeUp(0.44)}
         className="flex flex-col sm:flex-row gap-3"
       >
-        <Link to="/" className="btn-primary flex-1 text-sm">
+        <Link to="/" className="btn-primary sm:flex-1 text-sm">
           Back to Home
         </Link>
         <button
           type="button"
           onClick={onBookAnother}
-          className="btn-outline flex-1 text-sm"
+          className="btn-outline sm:flex-1 text-sm"
         >
           Book Another
         </button>

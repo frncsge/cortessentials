@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Modal from "../../components/Modal";
+import AdminPageHeader from "../../components/AdminPageHeader";
 import AdminServiceCard from "../../components/AdminServiceCard";
 import EmptyStateCard from "../../components/EmptyStateCard";
 import ServicesTable from "../../components/ServicesTable";
@@ -137,7 +138,9 @@ export default function AdminServices() {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <h1 className="admin-heading">Services</h1>
+      <AdminPageHeader>
+        <h1 className="admin-heading">Services</h1>
+      </AdminPageHeader>
 
       {/* Unified white card container across mobile and desktop */}
       <div className="bg-light rounded-2xl overflow-hidden">
