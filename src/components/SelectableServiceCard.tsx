@@ -20,10 +20,10 @@ export default function SelectableServiceCard({
       type="button"
       onClick={() => onToggle(service.id)}
       aria-pressed={isSelected}
-      className={`w-full rounded-xl border p-4 sm:p-5 text-left flex items-start justify-between gap-4 shadow-sm cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
+      className={`card w-full border p-4 sm:p-5 text-left flex items-start justify-between gap-4 cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
         isSelected
-          ? "bg-surface-subtle border-dark ring-1 ring-dark"
-          : "bg-light border-border-default hover:border-border-hover hover:bg-hover-subtle"
+          ? "bg-surface-subtle border-dark"
+          : "border-border-strong hover:bg-hover-subtle hover:border-border-hover"
       }`}
     >
       <div className="flex items-start gap-3.5 min-w-0">
