@@ -1,8 +1,10 @@
-import { LuCalendarOff, LuClock } from "react-icons/lu";
-import EmptyStateBox from "./EmptyStateBox";
 import { Skeleton } from "./Skeleton";
 import { formatDisplayDate } from "../utils/date";
 import { formatDuration, formatTime } from "../utils/time";
+
+const SKELETON_SLOT_COUNT = 8;
+const MORNING_END_HOUR = 12;
+const AFTERNOON_END_HOUR = 17;
 
 type TimePeriod = {
   id: "morning" | "afternoon" | "evening";
@@ -17,9 +19,9 @@ function groupSlotsByPeriod(slots: string[]): TimePeriod[] {
 
   for (const slot of slots) {
     const hour = Number(slot.split(":")[0]);
-    if (hour < 12) {
+    if (hour < MORNING_END_HOUR) {
       morning.push(slot);
-    } else if (hour < 17) {
+    } else if (hour < AFTERNOON_END_HOUR) {
       afternoon.push(slot);
     } else {
       evening.push(slot);
@@ -34,15 +36,14 @@ function groupSlotsByPeriod(slots: string[]): TimePeriod[] {
 }
 
 type TimeSlotPickerProps = {
-  selectedDate: string;
+  selectedDate: string | null;
   availableSlots: string[];
   selectedTime: string | null;
   onSelectTime: (time: string) => void;
   loading: boolean;
   isClosed: boolean;
   isOutOfWindow?: boolean;
-  hasOpenDateInMonth: boolean;
-  canBrowseOtherMonths?: boolean;
+  noOpeningsAnywhere?: boolean;
   totalDuration: number;
 };
 
@@ -54,30 +55,46 @@ export default function TimeSlotPicker({
   loading,
   isClosed,
   isOutOfWindow = false,
-  hasOpenDateInMonth,
-  canBrowseOtherMonths = true,
+  noOpeningsAnywhere = false,
   totalDuration,
 }: TimeSlotPickerProps) {
   const showSlotCount =
     !loading &&
-    hasOpenDateInMonth &&
+    Boolean(selectedDate) &&
     !isClosed &&
     !isOutOfWindow &&
     availableSlots.length > 0;
   const periodGroups = groupSlotsByPeriod(availableSlots);
+  const durationLabel = formatDuration(totalDuration);
+
+  const emptyMessage = !selectedDate
+    ? noOpeningsAnywhere
+      ? `No times available for a ${durationLabel} session in the current booking window.`
+      : "Select a day on the calendar to view available times."
+    : isOutOfWindow
+      ? "This date is outside the current booking window."
+      : isClosed
+        ? "The shop is closed on this day."
+        : availableSlots.length === 0
+          ? `No slots left for a ${durationLabel} session on this day.`
+          : null;
 
   return (
     <section
       aria-label="Available times"
-      className="card p-6 space-y-5 border-border-default"
+      className="card p-4 sm:p-5 space-y-4"
     >
       {/* Header */}
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="ui-subheading">Available Times</h2>
-          <p className="text-xs text-muted mt-0.5">
-            {formatDisplayDate(selectedDate)}
-          </p>
+          <h2 className="text-base font-semibold tracking-tight text-dark">
+            Available Times
+          </h2>
+          {selectedDate && (
+            <p className="text-xs text-muted mt-0.5">
+              {formatDisplayDate(selectedDate)}
+            </p>
+          )}
         </div>
         {showSlotCount && (
           <span className="text-xs font-medium text-muted tabular-nums shrink-0">
@@ -90,47 +107,17 @@ export default function TimeSlotPicker({
       {/* Body */}
       {loading ? (
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
           role="status"
           aria-label="Loading available times"
         >
           <span className="sr-only">Loading available times...</span>
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <Skeleton key={n} className="h-11 rounded-lg" />
+          {Array.from({ length: SKELETON_SLOT_COUNT }, (_, idx) => (
+            <Skeleton key={idx} className="h-11 sm:h-10 rounded-lg" />
           ))}
         </div>
-      ) : !hasOpenDateInMonth ? (
-        <EmptyStateBox
-          icon={<LuCalendarOff size={18} />}
-          title={
-            canBrowseOtherMonths
-              ? "No open dates this month"
-              : "No open dates available"
-          }
-          description={
-            canBrowseOtherMonths
-              ? "Try checking another month on the calendar."
-              : "There are no open dates within the current booking window."
-          }
-        />
-      ) : isOutOfWindow ? (
-        <EmptyStateBox
-          icon={<LuCalendarOff size={18} />}
-          title="Outside booking window"
-          description="Pick an available date within the open booking window."
-        />
-      ) : isClosed ? (
-        <EmptyStateBox
-          icon={<LuCalendarOff size={18} />}
-          title="Closed on this day"
-          description="Pick another available date on the calendar."
-        />
-      ) : availableSlots.length === 0 ? (
-        <EmptyStateBox
-          icon={<LuClock size={18} />}
-          title="No slots left"
-          description={`No times available for a ${formatDuration(totalDuration)} session on this day.`}
-        />
+      ) : emptyMessage ? (
+        <p className="text-sm text-muted py-1">{emptyMessage}</p>
       ) : (
         <div className="space-y-4">
           {periodGroups.map((group) => (
@@ -138,7 +125,7 @@ export default function TimeSlotPicker({
               <h3 className="text-xs font-medium text-secondary">
                 {group.label}
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {group.slots.map((slot) => {
                   const isSelected = selectedTime === slot;
 
@@ -148,7 +135,7 @@ export default function TimeSlotPicker({
                       type="button"
                       onClick={() => onSelectTime(slot)}
                       aria-pressed={isSelected}
-                      className={`min-h-11 px-3 rounded-lg text-sm font-medium tabular-nums border cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                      className={`min-h-11 sm:min-h-10 px-2.5 rounded-lg text-sm font-medium tabular-nums border cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
                         isSelected
                           ? "bg-dark text-light border-dark"
                           : "bg-light text-dark border-border-strong hover:bg-hover-subtle hover:border-border-hover"

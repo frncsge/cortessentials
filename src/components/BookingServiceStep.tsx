@@ -37,7 +37,7 @@ export default function BookingServiceStep({
           ))}
         </div>
       ) : services.length === 0 ? (
-        <div className="card p-6 border-border-default">
+        <div className="card p-6">
           <EmptyStateBox
             icon={<LuScissors size={18} />}
             title="No services available"

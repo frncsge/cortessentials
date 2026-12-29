@@ -8,8 +8,8 @@ function Recents() {
         title={"Recent Cuts"}
         caption={"A few looks from some of my best works."}
       />
-      <div className="max-w-7xl mx-auto">
-        <div className="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-pl-page px-page pb-2">
+      <div className="max-w-7xl mx-auto px-page">
+        <div className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-2">
           {recentCuts.map((cut) => (
             <div
               key={cut.id}

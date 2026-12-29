@@ -1,13 +1,16 @@
+import { useRef } from "react";
 import BookingStepHeader from "./BookingStepHeader";
 import Calendar from "./Calendar";
 import TimeSlotPicker from "./TimeSlotPicker";
-import { formatCompactDate } from "../utils/date";
+import { getMonthKey } from "../utils/date";
 import { formatDuration } from "../utils/time";
+
+const STICKY_HEADER_CLEARANCE_PX = 72;
+const MIN_VISIBLE_SLOTS_HEIGHT_PX = 180;
 
 type BookingDateTimeStepProps = {
   currentMonth: Date;
-  selectedDate: string;
-  todayStr: string;
+  selectedDate: string | null;
   maxDate?: string | null;
   onMonthChange: (date: Date) => void;
   onSelectDate: (date: string) => void;
@@ -15,12 +18,11 @@ type BookingDateTimeStepProps = {
   availableSlots: string[];
   selectedTime: string | null;
   onSelectTime: (time: string) => void;
-  loadingSchedule: boolean;
+  loadingCalendar: boolean;
   loadingSlots: boolean;
   isClosed: boolean;
   isOutOfWindow: boolean;
-  hasOpenDateInMonth: boolean;
-  canBrowseOtherMonths: boolean;
+  noOpeningsAnywhere: boolean;
   totalDuration: number;
   onBack: () => void;
 };
@@ -28,7 +30,6 @@ type BookingDateTimeStepProps = {
 export default function BookingDateTimeStep({
   currentMonth,
   selectedDate,
-  todayStr,
   maxDate = null,
   onMonthChange,
   onSelectDate,
@@ -36,62 +37,82 @@ export default function BookingDateTimeStep({
   availableSlots,
   selectedTime,
   onSelectTime,
-  loadingSchedule,
+  loadingCalendar,
   loadingSlots,
   isClosed,
   isOutOfWindow,
-  hasOpenDateInMonth,
-  canBrowseOtherMonths,
+  noOpeningsAnywhere,
   totalDuration,
   onBack,
 }: BookingDateTimeStepProps) {
-  const crossesYear =
-    maxDate !== null && maxDate.slice(0, 4) !== todayStr.slice(0, 4);
+  const timeSlotsRef = useRef<HTMLDivElement>(null);
+  const visibleSelectedDate =
+    selectedDate !== null &&
+    selectedDate.slice(0, 7) === getMonthKey(currentMonth)
+      ? selectedDate
+      : null;
+
+  const handleManualSelectDate = (date: string) => {
+    onSelectDate(date);
+
+    requestAnimationFrame(() => {
+      const el = timeSlotsRef.current;
+      if (!el) return;
+
+      const rect = el.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const isComfortablyVisible =
+        rect.top >= STICKY_HEADER_CLEARANCE_PX &&
+        rect.top <= viewportHeight - MIN_VISIBLE_SLOTS_HEIGHT_PX;
+
+      if (!isComfortablyVisible) {
+        const prefersReduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        el.scrollIntoView({
+          behavior: prefersReduced ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+    });
+  };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BookingStepHeader
         title="Pick a date & time"
-        subtitle={`Showing available slots for your ${formatDuration(totalDuration)} session.`}
+        subtitle={`Choose a date, then pick a time for your ${formatDuration(totalDuration)} session.`}
         backLabel="Back to services"
         onBack={onBack}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-5 items-start">
-        <div className="space-y-2.5">
-          <Calendar
-            currentMonth={currentMonth}
-            selectedDate={selectedDate}
-            onMonthChange={onMonthChange}
-            onSelectDate={onSelectDate}
-            disabledDates={disabledDates}
-            disablePast
-            maxDate={maxDate}
-          />
-
-          {maxDate && (
-            <p className="text-xs text-muted px-1">
-              Bookings open through{" "}
-              <span className="font-medium text-secondary tabular-nums">
-                {formatCompactDate(maxDate, crossesYear)}
-              </span>
-              .
-            </p>
-          )}
-        </div>
-
-        <TimeSlotPicker
+      <div className="space-y-4">
+        <Calendar
+          currentMonth={currentMonth}
           selectedDate={selectedDate}
-          availableSlots={availableSlots}
-          selectedTime={selectedTime}
-          onSelectTime={onSelectTime}
-          loading={loadingSchedule || loadingSlots}
-          isClosed={isClosed}
-          isOutOfWindow={isOutOfWindow}
-          hasOpenDateInMonth={hasOpenDateInMonth}
-          canBrowseOtherMonths={canBrowseOtherMonths}
-          totalDuration={totalDuration}
+          onMonthChange={onMonthChange}
+          onSelectDate={handleManualSelectDate}
+          disabledDates={disabledDates}
+          disablePast
+          maxDate={maxDate}
+          size="comfortable"
+          highlightToday={false}
+          loading={loadingCalendar}
         />
+
+        <div ref={timeSlotsRef} className="scroll-mt-20">
+          <TimeSlotPicker
+            selectedDate={visibleSelectedDate}
+            availableSlots={visibleSelectedDate ? availableSlots : []}
+            selectedTime={visibleSelectedDate ? selectedTime : null}
+            onSelectTime={onSelectTime}
+            loading={loadingCalendar || loadingSlots}
+            isClosed={isClosed}
+            isOutOfWindow={isOutOfWindow}
+            noOpeningsAnywhere={noOpeningsAnywhere}
+            totalDuration={totalDuration}
+          />
+        </div>
       </div>
     </div>
   );

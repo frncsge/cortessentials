@@ -16,7 +16,7 @@ export default function BookingStepHeader({
   backDisabled,
 }: BookingStepHeaderProps) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-3.5">
       {backLabel && onBack && (
         <BackButton
           label={backLabel}
@@ -24,8 +24,10 @@ export default function BookingStepHeader({
           disabled={backDisabled}
         />
       )}
-      <h1 className="admin-heading">{title}</h1>
-      <p className="text-muted text-sm">{subtitle}</p>
+      <div className="space-y-1">
+        <h1 className="admin-heading">{title}</h1>
+        <p className="text-muted text-sm">{subtitle}</p>
+      </div>
     </div>
   );
 }

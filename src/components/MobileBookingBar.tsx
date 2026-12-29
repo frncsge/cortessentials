@@ -32,7 +32,9 @@ export default function MobileBookingBar({
     subtitle =
       selectedDate && selectedTime
         ? `${formatCompactDate(selectedDate)} · ${formatTime(selectedTime)}`
-        : "Pick a time slot";
+        : selectedDate
+          ? "Pick a time slot"
+          : "Pick a date & time";
   } else {
     subtitle = `${serviceCount} ${serviceCount === 1 ? "service" : "services"} · ${formatDuration(totalDuration)}`;
   }

@@ -1,8 +1,44 @@
-import { LuCalendar, LuClock } from "react-icons/lu";
-import EmptyStateBox from "./EmptyStateBox";
+import { useState } from "react";
+import {
+  BookingScheduleSummary,
+  BookingServiceList,
+  type BookingSummarySize,
+} from "./BookingSummaryParts";
 import type { Service } from "../types/serviceType";
-import { formatDisplayDate } from "../utils/date";
-import { addMinutesToTime, formatDuration, formatTime } from "../utils/time";
+import { toDateString } from "../utils/date";
+import { formatDuration } from "../utils/time";
+
+const SUMMARY_STYLES: Record<
+  BookingSummarySize,
+  {
+    card: string;
+    header: string;
+    empty: string;
+    totalRow: string;
+    totalLabel: string;
+    totalPrice: string;
+    cta: string;
+  }
+> = {
+  sm: {
+    card: "card p-4 space-y-3.5",
+    header: "gap-2",
+    empty: "text-xs text-muted py-1",
+    totalRow: "pt-3 gap-3",
+    totalLabel: "text-xs",
+    totalPrice: "text-base",
+    cta: "text-xs sm:text-sm",
+  },
+  md: {
+    card: "card p-5 sm:p-6 space-y-5",
+    header: "gap-3",
+    empty: "text-sm text-muted py-1",
+    totalRow: "pt-4 gap-4",
+    totalLabel: "text-sm",
+    totalPrice: "text-xl",
+    cta: "text-sm",
+  },
+};
 
 type BookingSummaryProps = {
   selectedServices: Service[];
@@ -11,6 +47,7 @@ type BookingSummaryProps = {
   ctaLabel?: string;
   onCtaClick?: () => void;
   ctaDisabled?: boolean;
+  size?: BookingSummarySize;
 };
 
 export default function BookingSummary({
@@ -20,28 +57,26 @@ export default function BookingSummary({
   ctaLabel,
   onCtaClick,
   ctaDisabled,
+  size = "md",
 }: BookingSummaryProps) {
+  const styles = SUMMARY_STYLES[size];
+  const [currentYear] = useState(() => toDateString(new Date()).slice(0, 4));
+
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
   const totalDuration = selectedServices.reduce(
     (sum, s) => sum + s.duration_minutes,
     0,
   );
 
-  const timeRange =
-    selectedTime && totalDuration > 0
-      ? `${formatTime(selectedTime)} – ${formatTime(addMinutesToTime(selectedTime, totalDuration))}`
-      : null;
-
   return (
-    <section
-      aria-label="Booking summary"
-      className="card p-6 space-y-5 border-border-default"
-    >
+    <section aria-label="Booking summary" className={styles.card}>
       {/* Header */}
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="ui-subheading">Booking Summary</h2>
+      <div className={`flex items-baseline justify-between ${styles.header}`}>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+          Summary
+        </h2>
         {selectedServices.length > 0 && (
-          <span className="text-xs font-medium text-muted tabular-nums">
+          <span className="text-xs text-muted tabular-nums">
             {selectedServices.length}{" "}
             {selectedServices.length === 1 ? "service" : "services"}
           </span>
@@ -50,72 +85,41 @@ export default function BookingSummary({
 
       {/* Selected Services */}
       {selectedServices.length === 0 ? (
-        <EmptyStateBox
-          description="Select a service to build your appointment."
-          compact
-        />
+        <p className={styles.empty}>
+          Select a service to build your appointment.
+        </p>
       ) : (
-        <ul className="space-y-3">
-          {selectedServices.map((service) => (
-            <li
-              key={service.id}
-              className="flex items-start justify-between gap-4 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="font-medium text-dark leading-snug">
-                  {service.name}
-                </p>
-                <p className="text-xs text-muted mt-0.5 tabular-nums">
-                  {formatDuration(service.duration_minutes)}
-                </p>
-              </div>
-              <span className="font-medium text-dark tabular-nums shrink-0 leading-snug">
-                ₱{service.price}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <BookingServiceList services={selectedServices} size={size} />
       )}
 
-      {/* Appointment Schedule */}
-      {selectedDate && (
-        <dl className="rounded-lg bg-surface-subtle border border-border-subtle px-3.5 py-3 space-y-2 text-sm">
-          <div className="flex items-center justify-between gap-3">
-            <dt className="inline-flex items-center gap-2 text-muted shrink-0">
-              <LuCalendar size={14} aria-hidden="true" />
-              <span>Date</span>
-            </dt>
-            <dd className="font-medium text-dark text-right">
-              {formatDisplayDate(selectedDate)}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <dt className="inline-flex items-center gap-2 text-muted shrink-0">
-              <LuClock size={14} aria-hidden="true" />
-              <span>Time</span>
-            </dt>
-            <dd
-              className={`text-right tabular-nums ${
-                timeRange ? "font-medium text-dark" : "text-muted"
-              }`}
-            >
-              {timeRange ?? "Select a time"}
-            </dd>
-          </div>
-        </dl>
+      {/* Appointment Schedule (only shown once both date and time are chosen) */}
+      {selectedDate && selectedTime && (
+        <BookingScheduleSummary
+          selectedDate={selectedDate}
+          selectedTime={selectedTime}
+          totalDuration={totalDuration}
+          size={size}
+          currentYear={currentYear}
+        />
       )}
 
       {/* Total */}
-      <div className="border-t border-border-default pt-4 flex items-baseline justify-between gap-4">
+      <div
+        className={`border-t border-border-default flex items-baseline justify-between ${styles.totalRow}`}
+      >
         <div>
-          <span className="text-sm font-medium text-dark block">Total</span>
+          <span className={`font-medium text-dark block ${styles.totalLabel}`}>
+            Total
+          </span>
           {totalDuration > 0 && (
             <span className="text-xs text-muted tabular-nums">
               {formatDuration(totalDuration)}
             </span>
           )}
         </div>
-        <span className="text-xl font-semibold tracking-tight text-dark tabular-nums">
+        <span
+          className={`font-semibold tracking-tight text-dark tabular-nums ${styles.totalPrice}`}
+        >
           {selectedServices.length > 0 ? `₱${totalPrice}` : "—"}
         </span>
       </div>
@@ -126,7 +130,7 @@ export default function BookingSummary({
           type="button"
           onClick={onCtaClick}
           disabled={ctaDisabled}
-          className="btn-primary w-full text-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className={`btn-primary w-full ${styles.cta}`}
         >
           {ctaLabel}
         </button>

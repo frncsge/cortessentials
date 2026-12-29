@@ -1,30 +1,21 @@
-import { useState } from "react";
-import { toDateString } from "../utils/date";
+import { useCallback, useState } from "react";
 
 export function useCalendar() {
-  const today = new Date();
-  const [currentMonth, setCurrentMonth] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1),
-  );
-  const [selectedDate, setSelectedDate] = useState(() => toDateString(today));
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const handleMonthChange = (newMonth: Date) => {
+  const handleMonthChange = useCallback((newMonth: Date) => {
     setCurrentMonth(newMonth);
+  }, []);
 
-    const isCurrentRealMonth =
-      newMonth.getFullYear() === today.getFullYear() &&
-      newMonth.getMonth() === today.getMonth();
-
-    setSelectedDate(
-      isCurrentRealMonth ? toDateString(today) : toDateString(newMonth),
-    );
-  };
-
-  const jumpToDate = (dateStr: string) => {
+  const jumpToDate = useCallback((dateStr: string) => {
     const [y, m] = dateStr.split("-").map(Number);
     setCurrentMonth(new Date(y, m - 1, 1));
     setSelectedDate(dateStr);
-  };
+  }, []);
 
   return {
     currentMonth,

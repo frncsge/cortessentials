@@ -84,6 +84,36 @@ function getClientIp(request: Request): string | undefined {
   return realIp ? realIp.trim() : undefined;
 }
 
+function isLocalHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return (
+    normalized === "localhost" ||
+    normalized === "127.0.0.1" ||
+    normalized === "[::1]" ||
+    normalized === "::1"
+  );
+}
+
+function isLocalDevRequest(request: Request): boolean {
+  // Real Cloudflare edge requests always carry cf-ray; local wrangler dev does not.
+  if (request.headers.get("cf-ray")) return false;
+
+  if (isLocalHostname(new URL(request.url).hostname)) return true;
+
+  // When wrangler.jsonc defines a custom_domain route, wrangler dev rewrites
+  // request.url to the production hostname, so fall back to the browser Origin.
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      if (isLocalHostname(new URL(origin).hostname)) return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
 export async function handleBook(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
@@ -93,13 +123,8 @@ export async function handleBook(request: Request, env: Env): Promise<Response> 
   const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
   const turnstileSecret = env.TURNSTILE_SECRET_KEY;
 
-  const hostname = new URL(request.url).hostname.toLowerCase();
-  const isLocalhost =
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]" ||
-    hostname === "::1";
-  const skipTurnstile = env.SKIP_TURNSTILE === "true" && isLocalhost;
+  const skipTurnstile =
+    env.SKIP_TURNSTILE === "true" && isLocalDevRequest(request);
 
   if (!supabaseUrl || !serviceRoleKey || (!skipTurnstile && !turnstileSecret)) {
     console.error("Missing required server environment variables for /api/book");

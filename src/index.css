@@ -54,6 +54,9 @@
 
   /* Top/bottom section breathing room: 48px on mobile → 96px on desktop */
   --spacing-section: clamp(3rem, 6vw, 6rem);
+
+  /* Compact desktop booking summary sidebar rail */
+  --width-booking-sidebar: 17rem;
 }
 
 @layer base {

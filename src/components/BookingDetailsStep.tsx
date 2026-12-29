@@ -175,7 +175,7 @@ export default function BookingDetailsStep({
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="card p-5 sm:p-6 space-y-4 border-border-default"
+        className="card p-5 sm:p-6 space-y-4"
       >
         <FormInput
           ref={nameRef}
