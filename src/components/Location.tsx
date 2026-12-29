@@ -3,7 +3,7 @@ import { MAP_EMBED_URL } from "../constants/links";
 
 function Location() {
   return (
-    <section id="location" className="scroll-mt-16">
+    <section id="location" className="scroll-mt-18">
       <SectionHeading
         title={"Shop Location"}
         caption={

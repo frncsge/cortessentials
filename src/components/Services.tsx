@@ -4,7 +4,7 @@ import SectionHeading from "./SectionHeading";
 
 function Services() {
   return (
-    <section id="services" className="scroll-mt-16">
+    <section id="services" className="scroll-mt-18">
       <SectionHeading
         title={"Services Offered"}
         caption={

@@ -3,7 +3,7 @@ import { recentCuts } from "../constants/recents";
 
 function Recents() {
   return (
-    <section id="recents" className="scroll-mt-16">
+    <section id="recents" className="scroll-mt-18">
       <SectionHeading
         title={"Recent Cuts"}
         caption={"A few looks from some of my best works."}

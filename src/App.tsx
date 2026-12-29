@@ -7,6 +7,7 @@ import AdminLayout from "./components/AdminLayout";
 import AdminSchedule from "./pages/admin/AdminSchedule";
 import AdminServices from "./pages/admin/AdminServices";
 import Book from "./pages/Book";
+import HomeService from "./pages/HomeService";
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/book" element={<Book />} />
+        <Route path="/home-service" element={<HomeService />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route
           path="/admin"

@@ -16,7 +16,7 @@ function Hero() {
         };
 
   return (
-    <section className="min-h-[calc(100svh-4rem)] md:h-[calc(100svh-4rem)] md:min-h-[540px] md:max-h-[900px] border-b border-border-subtle grid grid-cols-1 md:grid-cols-2 grid-rows-[auto_1fr] md:grid-rows-1">
+    <section className="min-h-[calc(100svh-4.5rem)] md:h-[calc(100svh-4.5rem)] md:min-h-[540px] md:max-h-[900px] border-b border-border-subtle grid grid-cols-1 md:grid-cols-2 grid-rows-[auto_1fr] md:grid-rows-1">
       <div className="flex items-center">
         <div className="w-full md:ml-auto md:max-w-[40rem] px-page py-12 md:py-section">
           <div className="max-w-lg space-y-5">
