@@ -3,12 +3,13 @@ import { MAP_EMBED_URL } from "../constants/links";
 
 function Location() {
   return (
-    <section id="location" className="scroll-mt-18">
+    <section id="location" className="scroll-mt-18 pb-section">
       <SectionHeading
         title={"Shop Location"}
         caption={
           "Swing by the spot and let's get you cleaned up. Just check the hours available, pick a time, and I'll see you there."
         }
+        align="center"
       />
 
       <div className="max-w-7xl mx-auto px-page">

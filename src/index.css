@@ -3,8 +3,9 @@
 @theme {
   --font-display: "DM Serif Display", serif;
 
+  --text-stat: clamp(4.5rem, 8vw + 1.5rem, 7rem); /* 72px → 112px */
   --text-display: clamp(2.875rem, 3vw + 2.25rem, 4rem); /* 46px → 64px */
-  --text-heading: clamp(1.75rem, 3.5vw + 0.75rem, 3rem); /* 28px → 48px */
+  --text-heading: clamp(2.25rem, 3vw + 1.5rem, 3.5rem); /* 36px → 56px */
   --text-subheading: clamp(1.125rem, 0.4vw + 1rem, 1.25rem); /* 18px → 20px */
   --text-body: clamp(1rem, 0.5vw + 0.875rem, 1.25rem); /* 16px → 20px */
 
@@ -47,13 +48,17 @@
   --color-block-emerald: #059669;
   --color-block-orange: #ea580c;
 
+  /* Messenger brand CTA */
+  --color-messenger: #0084ff;
+  --color-messenger-hover: #0073e6;
+
   --shadow-bar-up: 0 -4px 16px rgba(0, 0, 0, 0.04);
 
   /* Left/right page gutter: 20px on mobile → 64px on desktop */
   --spacing-page: clamp(1.25rem, 4vw, 4rem);
 
-  /* Top/bottom section breathing room: 48px on mobile → 96px on desktop */
-  --spacing-section: clamp(3rem, 6vw, 6rem);
+  /* Top/bottom section breathing room: 88px on mobile → 144px on desktop */
+  --spacing-section: clamp(5.5rem, 9.5vw, 9rem);
 
   /* Compact desktop booking summary sidebar rail */
   --width-booking-sidebar: 17rem;

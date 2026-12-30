@@ -60,7 +60,7 @@ function Hero() {
   return (
     <section
       ref={heroRef}
-      className="relative bg-light pt-16 lg:pt-20 overflow-hidden"
+      className="relative bg-light pt-16 md:pt-24 lg:pt-28 overflow-hidden"
     >
       <div className="w-full max-w-3xl mx-auto px-page text-center flex flex-col items-center">
         <motion.h1
@@ -74,7 +74,7 @@ function Hero() {
 
         <motion.p
           {...fadeUp(0.08)}
-          className="mt-5 text-secondary text-lg leading-relaxed max-w-sm sm:max-w-lg text-pretty"
+          className="mt-6 text-secondary text-lg leading-relaxed max-w-sm sm:max-w-lg text-pretty"
         >
           Check services, see prices, and reserve your spot online.
         </motion.p>
@@ -90,7 +90,7 @@ function Hero() {
       </div>
 
       {/* Above-the-fold spaced V-fan trimmer showcase meeting the dark section flush */}
-      <div className="mt-12 w-full max-w-4xl mx-auto px-page flex items-end justify-center -space-x-3 sm:space-x-0 sm:gap-2 select-none pointer-events-none">
+      <div className="mt-12 md:mt-16 w-full max-w-4xl mx-auto px-page flex items-end justify-center -space-x-3 sm:space-x-0 sm:gap-2 select-none pointer-events-none">
         <motion.div
           style={
             prefersReducedMotion

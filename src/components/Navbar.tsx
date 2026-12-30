@@ -1,16 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { LuMenu } from "react-icons/lu";
 import { IoClose } from "react-icons/io5";
 import type { NavLink } from "../constants/navLinks";
-import { BOOKING_URL, HOME_SERVICE_URL } from "../constants/links";
+import { BOOKING_URL } from "../constants/links";
+import { handleSectionLinkClick } from "../utils/sectionNavigation";
 
 type NavbarProps = {
   sectionLinks?: NavLink[];
 };
 
+const NAVBAR_HEIGHT_PX = 72;
+
 function Navbar({ sectionLinks = [] }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState(false);
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -21,11 +25,65 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
     };
   }, [openMenu]);
 
+  useEffect(() => {
+    const ids = sectionLinks
+      .filter((link) => link.href.startsWith("#"))
+      .map((link) => link.href.slice(1));
+
+    if (ids.length === 0) return;
+
+    let frameId = 0;
+
+    const updateActiveSection = () => {
+      frameId = 0;
+      const probeY = NAVBAR_HEIGHT_PX + Math.min(window.innerHeight * 0.28, 220);
+      let currentId: string | null = null;
+
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= probeY && rect.bottom > probeY) {
+          currentId = id;
+          break;
+        }
+      }
+
+      setActiveSectionId((prev) => (prev === currentId ? prev : currentId));
+    };
+
+    const scheduleUpdate = () => {
+      if (frameId === 0) {
+        frameId = requestAnimationFrame(updateActiveSection);
+      }
+    };
+
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [sectionLinks]);
+
   const handleHomeClick = () => {
+    document.body.style.overflow = "";
     setOpenMenu(false);
     if (pathname === "/") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+  };
+
+  const handleMobileLinkClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) => {
+    document.body.style.overflow = "";
+    setOpenMenu(false);
+    handleSectionLinkClick(e, href);
   };
 
   return (
@@ -43,41 +101,41 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
         </Link>
 
         <div className="hidden md:flex items-center gap-8">
-          <ul className="flex gap-7 items-center">
-            <li>
-              <Link
-                to="/"
-                onClick={handleHomeClick}
-                className="text-sm font-medium text-secondary hover:text-dark transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm"
-              >
-                Home
-              </Link>
-            </li>
-            {sectionLinks.map((link) => (
-              <li key={link.id}>
-                <a
-                  href={link.href}
-                  className="text-sm font-medium text-secondary hover:text-dark transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm"
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+          <ul className="flex gap-8 items-center">
+            {sectionLinks.map((link) => {
+              const sectionId = link.href.startsWith("#")
+                ? link.href.slice(1)
+                : null;
+              const isActive =
+                sectionId !== null && activeSectionId === sectionId;
+
+              return (
+                <li key={link.id}>
+                  <a
+                    href={link.href}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={(e) => handleSectionLinkClick(e, link.href)}
+                    className={`text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm ${
+                      isActive
+                        ? "text-dark"
+                        : "text-dark/50 hover:text-dark"
+                    }`}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
 
-          <div className="flex items-center gap-2.5">
-            <Link to={HOME_SERVICE_URL} className="btn-outline text-sm">
-              Home service
-            </Link>
-            <Link to={BOOKING_URL} className="btn-primary text-sm">
-              Book now
-            </Link>
-          </div>
+          <Link to={BOOKING_URL} className="btn-primary text-sm">
+            Book now
+          </Link>
         </div>
 
         <button
           type="button"
-          className="md:hidden p-2.5 -mr-2.5 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out"
+          className="md:hidden p-2 -mr-2 rounded-lg text-dark hover:bg-hover-subtle active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark cursor-pointer transition-[background-color,transform] duration-150 ease-out"
           aria-label="Open menu"
           aria-expanded={openMenu}
           onClick={() => setOpenMenu(true)}
@@ -115,36 +173,33 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
           </div>
 
           <ul className="flex flex-col divide-y divide-border-subtle">
-            <li>
-              <Link
-                className="block py-3.5 text-base font-medium text-secondary hover:text-dark transition-colors duration-150"
-                to="/"
-                onClick={handleHomeClick}
-              >
-                Home
-              </Link>
-            </li>
-            {sectionLinks.map((link) => (
-              <li key={link.id}>
-                <a
-                  className="block py-3.5 text-base font-medium text-secondary hover:text-dark transition-colors duration-150"
-                  href={link.href}
-                  onClick={() => setOpenMenu(false)}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+            {sectionLinks.map((link) => {
+              const sectionId = link.href.startsWith("#")
+                ? link.href.slice(1)
+                : null;
+              const isActive =
+                sectionId !== null && activeSectionId === sectionId;
+
+              return (
+                <li key={link.id}>
+                  <a
+                    href={link.href}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={(e) => handleMobileLinkClick(e, link.href)}
+                    className={`block py-4 text-base font-medium transition-colors duration-150 ${
+                      isActive
+                        ? "text-dark"
+                        : "text-dark/50 hover:text-dark"
+                    }`}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
 
-          <div className="mt-auto pt-4 border-t border-border-subtle space-y-2.5">
-            <Link
-              to={HOME_SERVICE_URL}
-              onClick={() => setOpenMenu(false)}
-              className="btn-outline w-full text-sm"
-            >
-              Home service
-            </Link>
+          <div className="mt-auto pt-4 border-t border-border-subtle">
             <Link
               to={BOOKING_URL}
               onClick={() => setOpenMenu(false)}

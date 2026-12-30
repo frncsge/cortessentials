@@ -4,6 +4,7 @@ import Navbar from "../components/Navbar";
 import Hero from "../components/Hero";
 import Services from "../components/Services";
 import Location from "../components/Location";
+import HomeServiceSection from "../components/HomeServiceSection";
 import Recents from "../components/Recents";
 import Cta from "../components/Cta";
 import Footer from "../components/Footer";
@@ -22,22 +23,18 @@ function Index() {
   }, [hash]);
 
   return (
-    <>
+    <div className="min-h-svh bg-light">
       <Navbar sectionLinks={navLinks} />
       <main>
         <Hero />
-        {/* Placeholder dark section below the hero seam for upcoming landing content */}
-        <section
-          aria-label="Featured section placeholder"
-          className="min-h-svh w-full bg-dark"
-        />
         <Services />
         <Recents />
         <Location />
+        <HomeServiceSection />
         <Cta />
       </main>
       <Footer />
-    </>
+    </div>
   );
 }
 
