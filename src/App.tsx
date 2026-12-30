@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route } from "react-router";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router";
 import Index from "./pages/Index";
 import AdminLogin from "./pages/AdminLogin";
 import AdminBookings from "./pages/admin/AdminBookings";
@@ -8,7 +8,7 @@ import AdminLayout from "./components/AdminLayout";
 import AdminSchedule from "./pages/admin/AdminSchedule";
 import AdminServices from "./pages/admin/AdminServices";
 import Book from "./pages/Book";
-import HomeService from "./pages/HomeService";
+import { HOME_SERVICE_URL } from "./constants/links";
 
 const HomeServiceEstimate = lazy(() => import("./pages/HomeServiceEstimate"));
 
@@ -18,9 +18,8 @@ function App() {
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/book" element={<Book />} />
-        <Route path="/home-service" element={<HomeService />} />
         <Route
-          path="/home-service/estimate"
+          path="/home-service"
           element={
             <Suspense
               fallback={
@@ -37,6 +36,10 @@ function App() {
               <HomeServiceEstimate />
             </Suspense>
           }
+        />
+        <Route
+          path="/home-service/estimate"
+          element={<Navigate to={HOME_SERVICE_URL} replace />}
         />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route

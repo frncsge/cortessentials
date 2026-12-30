@@ -12,7 +12,6 @@ type NavbarProps = {
 function Navbar({ sectionLinks = [] }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState(false);
   const { pathname } = useLocation();
-  const isHomeService = pathname.startsWith(HOME_SERVICE_URL);
 
   useEffect(() => {
     document.body.style.overflow = openMenu ? "hidden" : "";
@@ -67,13 +66,7 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
           </ul>
 
           <div className="flex items-center gap-2.5">
-            <Link
-              to={HOME_SERVICE_URL}
-              aria-current={isHomeService ? "page" : undefined}
-              className={`btn-outline text-sm ${
-                isHomeService ? "border-dark bg-hover-subtle" : ""
-              }`}
-            >
+            <Link to={HOME_SERVICE_URL} className="btn-outline text-sm">
               Home service
             </Link>
             <Link to={BOOKING_URL} className="btn-primary text-sm">
@@ -147,11 +140,8 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
           <div className="mt-auto pt-4 border-t border-border-subtle space-y-2.5">
             <Link
               to={HOME_SERVICE_URL}
-              aria-current={isHomeService ? "page" : undefined}
               onClick={() => setOpenMenu(false)}
-              className={`btn-outline w-full text-sm ${
-                isHomeService ? "border-dark bg-hover-subtle" : ""
-              }`}
+              className="btn-outline w-full text-sm"
             >
               Home service
             </Link>

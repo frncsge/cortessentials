@@ -9,5 +9,3 @@ export const navLinks: NavLink[] = [
   { id: "recents", label: "Recents", href: "#recents" },
   { id: "location", label: "Location", href: "#location" },
 ];
-
-export const homeServiceNavLinks: NavLink[] = [];

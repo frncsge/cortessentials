@@ -3,7 +3,7 @@
 @theme {
   --font-display: "DM Serif Display", serif;
 
-  --text-display: clamp(2.25rem, 5vw + 1rem, 4rem); /* 36px → 64px */
+  --text-display: clamp(2.875rem, 3vw + 2.25rem, 4rem); /* 46px → 64px */
   --text-heading: clamp(1.75rem, 3.5vw + 0.75rem, 3rem); /* 28px → 48px */
   --text-subheading: clamp(1.125rem, 0.4vw + 1rem, 1.25rem); /* 18px → 20px */
   --text-body: clamp(1rem, 0.5vw + 0.875rem, 1.25rem); /* 16px → 20px */

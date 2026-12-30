@@ -13,7 +13,10 @@ function Index() {
   const { hash } = useLocation();
 
   useEffect(() => {
-    if (!hash) return;
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
     const targetId = hash.replace(/^#/, "");
     document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
   }, [hash]);
@@ -21,11 +24,18 @@ function Index() {
   return (
     <>
       <Navbar sectionLinks={navLinks} />
-      <Hero />
-      <Services />
-      <Recents />
-      <Location />
-      <Cta />
+      <main>
+        <Hero />
+        {/* Placeholder dark section below the hero seam for upcoming landing content */}
+        <section
+          aria-label="Featured section placeholder"
+          className="min-h-svh w-full bg-dark"
+        />
+        <Services />
+        <Recents />
+        <Location />
+        <Cta />
+      </main>
       <Footer />
     </>
   );

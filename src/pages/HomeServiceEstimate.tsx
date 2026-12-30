@@ -22,7 +22,7 @@ import HomeServiceEstimateCard, {
 import HomeServiceMap from "../components/HomeServiceMap";
 import HomeServiceSearch from "../components/HomeServiceSearch";
 import { Skeleton } from "../components/Skeleton";
-import { HOME_SERVICE_URL, MESSENGER_URL } from "../constants/links";
+import { MESSENGER_URL } from "../constants/links";
 
 const OUT_OF_BOHOL_MESSAGE =
   "Home service is currently available within road-accessible Bohol only.";
@@ -55,6 +55,7 @@ export default function HomeServiceEstimate() {
   const reverseAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     return () => {
       routeAbortRef.current?.abort();
       reverseAbortRef.current?.abort();
@@ -299,8 +300,8 @@ export default function HomeServiceEstimate() {
           </Link>
 
           <BackButton
-            label="Home service"
-            onClick={() => navigate(HOME_SERVICE_URL)}
+            label="Home"
+            onClick={() => navigate("/")}
           />
         </div>
       </header>
