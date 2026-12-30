@@ -2,9 +2,18 @@ import { createClient } from "@supabase/supabase-js";
 import type { Env } from "./env";
 import { handleBook } from "./routes/book";
 import { handleBookingWebhook } from "./routes/booking-webhook";
+import {
+  handleHomeServiceAutocomplete,
+  handleHomeServiceReverseGeocode,
+} from "./routes/home-service-geocode";
+import { handleHomeServiceRoute } from "./routes/home-service-route";
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/api/book") {
@@ -13,6 +22,18 @@ export default {
 
     if (pathname === "/api/booking-webhook") {
       return handleBookingWebhook(request, env);
+    }
+
+    if (pathname === "/api/home-service/route") {
+      return handleHomeServiceRoute(request, env, ctx);
+    }
+
+    if (pathname === "/api/home-service/autocomplete") {
+      return handleHomeServiceAutocomplete(request, env, ctx);
+    }
+
+    if (pathname === "/api/home-service/reverse") {
+      return handleHomeServiceReverseGeocode(request, env, ctx);
     }
 
     if (pathname.startsWith("/api/")) {

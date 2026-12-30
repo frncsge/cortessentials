@@ -10,4 +10,5 @@ export interface Env {
   GMAIL_APP_PASSWORD?: string;
   BARBER_EMAIL?: string;
   APP_URL?: string;
+  GEOAPIFY_API_KEY?: string;
 }

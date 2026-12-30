@@ -1,7 +1,8 @@
 import { useEffect } from "react";
+import { Link } from "react-router";
 import { easeOut, motion, useReducedMotion } from "motion/react";
 import Navbar from "../components/Navbar";
-import { MESSENGER_URL } from "../constants/links";
+import { HOME_SERVICE_ESTIMATE_URL, MESSENGER_URL } from "../constants/links";
 import { homeServiceNavLinks } from "../constants/navLinks";
 
 function HomeService() {
@@ -45,12 +46,12 @@ function HomeService() {
             {...fadeUp(0.16)}
             className="mt-8 grid sm:grid-flow-col auto-cols-fr gap-3"
           >
-            <button
-              type="button"
+            <Link
+              to={HOME_SERVICE_ESTIMATE_URL}
               className="btn-outline h-11 min-h-11 px-6 text-sm whitespace-nowrap"
             >
               Calculate price
-            </button>
+            </Link>
 
             <a
               href={MESSENGER_URL}

@@ -12,7 +12,7 @@ type NavbarProps = {
 function Navbar({ sectionLinks = [] }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState(false);
   const { pathname } = useLocation();
-  const isHomeService = pathname === HOME_SERVICE_URL;
+  const isHomeService = pathname.startsWith(HOME_SERVICE_URL);
 
   useEffect(() => {
     document.body.style.overflow = openMenu ? "hidden" : "";
