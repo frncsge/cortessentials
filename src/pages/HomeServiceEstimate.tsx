@@ -272,14 +272,14 @@ export default function HomeServiceEstimate() {
   }, []);
 
   return (
-    <div className="min-h-svh bg-canvas flex flex-col">
+    <div className="h-dvh bg-canvas flex flex-col">
       <Navbar sectionLinks={navLinks} />
 
       {/* Main Estimator Canvas: Full-Bleed Map + Floating Overlays */}
-      <main className="relative flex-1 h-[calc(100svh-4.5rem)] overflow-hidden">
+      <main className="relative flex-1 min-h-0 overflow-hidden">
         <section
           aria-label="Bohol map"
-          className="relative h-full w-full overflow-hidden"
+          className="absolute inset-0 overflow-hidden"
         >
           {/* Desktop / Tablet Floating Estimate Card (Top-Left) */}
           {!isAdjustingPin && (

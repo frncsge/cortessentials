@@ -399,10 +399,10 @@ export default function HomeServiceMap({
   const isCrosshairValid = isWithinBohol(crosshairCenter);
 
   return (
-    <div className="relative h-full w-full bg-surface-subtle overflow-hidden">
+    <div className="absolute inset-0 bg-surface-subtle overflow-hidden">
       <div
         ref={containerRef}
-        className="h-full w-full cursor-grab active:cursor-grabbing"
+        className="absolute inset-0 cursor-grab active:cursor-grabbing"
         aria-label="Interactive map of Bohol"
       />
 
