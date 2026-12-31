@@ -53,6 +53,7 @@
   --color-messenger-hover: #0073e6;
 
   --shadow-bar-up: 0 -4px 16px rgba(0, 0, 0, 0.04);
+  --shadow-bar-down: 0 8px 24px rgba(0, 0, 0, 0.06);
 
   /* Left/right page gutter: 20px on mobile → 64px on desktop */
   --spacing-page: clamp(1.25rem, 4vw, 4rem);
