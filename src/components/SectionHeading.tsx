@@ -1,12 +1,18 @@
 import { easeOut, motion, useReducedMotion } from "motion/react";
 
-type Prop = {
+type SectionHeadingProps = {
   title: string;
   caption: string;
+  align?: "left" | "center";
 };
 
-function SectionHeading({ title, caption }: Prop) {
+function SectionHeading({
+  title,
+  caption,
+  align = "left",
+}: SectionHeadingProps) {
   const prefersReducedMotion = useReducedMotion();
+  const isCentered = align === "center";
 
   return (
     <motion.div
@@ -14,12 +20,18 @@ function SectionHeading({ title, caption }: Prop) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.4 }}
       transition={{ duration: 0.45, ease: easeOut }}
-      className="max-w-7xl mx-auto px-page pt-section pb-8 md:pb-10"
+      className={`max-w-7xl mx-auto px-page pt-section pb-12 md:pb-16 ${
+        isCentered ? "text-center flex flex-col items-center" : ""
+      }`}
     >
-      <h2 className="text-heading font-display tracking-tight text-dark leading-tight">
+      <h2 className="text-heading font-display tracking-tight text-dark leading-[1.08] text-balance">
         {title}
       </h2>
-      <p className="mt-2.5 text-secondary text-sm sm:text-base max-w-prose leading-relaxed">
+      <p
+        className={`mt-4 text-secondary text-base sm:text-lg max-w-xl leading-relaxed ${
+          isCentered ? "text-pretty" : ""
+        }`}
+      >
         {caption}
       </p>
     </motion.div>

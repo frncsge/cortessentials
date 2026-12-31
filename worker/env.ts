@@ -10,4 +10,7 @@ export interface Env {
   GMAIL_APP_PASSWORD?: string;
   BARBER_EMAIL?: string;
   APP_URL?: string;
+  GEOAPIFY_API_KEY?: string;
+  HOME_SERVICE_GEO_LIMITER?: RateLimit;
+  HOME_SERVICE_AUTOCOMPLETE_LIMITER?: RateLimit;
 }

@@ -3,13 +3,14 @@ import { recentCuts } from "../constants/recents";
 
 function Recents() {
   return (
-    <section id="recents" className="scroll-mt-16">
+    <section id="recents" className="scroll-mt-18 pb-8 md:pb-14">
       <SectionHeading
         title={"Recent Cuts"}
         caption={"A few looks from some of my best works."}
+        align="center"
       />
       <div className="max-w-7xl mx-auto px-page">
-        <div className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-2">
+        <div className="flex gap-6 md:gap-8 overflow-x-auto snap-x snap-mandatory pb-2">
           {recentCuts.map((cut) => (
             <div
               key={cut.id}
@@ -19,7 +20,7 @@ function Recents() {
                 src={cut.img}
                 alt={cut.alt}
                 loading="lazy"
-                className="w-full h-full object-cover grayscale hover:grayscale-0 transition-[filter] duration-300 ease-out"
+                className="w-full h-full object-cover grayscale"
               />
             </div>
           ))}

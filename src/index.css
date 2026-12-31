@@ -3,8 +3,9 @@
 @theme {
   --font-display: "DM Serif Display", serif;
 
-  --text-display: clamp(2.25rem, 5vw + 1rem, 4rem); /* 36px → 64px */
-  --text-heading: clamp(1.75rem, 3.5vw + 0.75rem, 3rem); /* 28px → 48px */
+  --text-stat: clamp(4.5rem, 8vw + 1.5rem, 7rem); /* 72px → 112px */
+  --text-display: clamp(2.875rem, 3vw + 2.25rem, 4rem); /* 46px → 64px */
+  --text-heading: clamp(2.25rem, 3vw + 1.5rem, 3.5rem); /* 36px → 56px */
   --text-subheading: clamp(1.125rem, 0.4vw + 1rem, 1.25rem); /* 18px → 20px */
   --text-body: clamp(1rem, 0.5vw + 0.875rem, 1.25rem); /* 16px → 20px */
 
@@ -47,13 +48,19 @@
   --color-block-emerald: #059669;
   --color-block-orange: #ea580c;
 
+  /* Messenger brand CTA */
+  --color-messenger: #0084ff;
+  --color-messenger-hover: #0073e6;
+
   --shadow-bar-up: 0 -4px 16px rgba(0, 0, 0, 0.04);
+  --shadow-bar-down: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --shadow-map-float: 0 4px 16px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
 
   /* Left/right page gutter: 20px on mobile → 64px on desktop */
   --spacing-page: clamp(1.25rem, 4vw, 4rem);
 
-  /* Top/bottom section breathing room: 48px on mobile → 96px on desktop */
-  --spacing-section: clamp(3rem, 6vw, 6rem);
+  /* Top/bottom section breathing room: 88px on mobile → 144px on desktop */
+  --spacing-section: clamp(5.5rem, 9.5vw, 9rem);
 
   /* Compact desktop booking summary sidebar rail */
   --width-booking-sidebar: 17rem;
@@ -77,6 +84,10 @@
   @apply bg-light rounded-xl overflow-hidden;
 }
 
+@utility map-surface {
+  @apply bg-light border border-border-default shadow-map-float;
+}
+
 @utility admin-heading {
   @apply text-xl md:text-2xl font-semibold tracking-tight text-dark;
 }
@@ -91,6 +102,10 @@
 
 @utility btn-outline {
   @apply inline-flex items-center justify-center gap-2 h-9 min-h-9 rounded-lg px-4 bg-light text-dark border border-border-strong font-medium cursor-pointer hover:bg-hover-subtle hover:border-border-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-light disabled:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
+}
+
+@utility btn-messenger {
+  @apply inline-flex items-center justify-center gap-2 h-9 min-h-9 rounded-lg px-4 bg-messenger text-light border border-transparent font-medium cursor-pointer hover:bg-messenger-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-messenger focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-messenger disabled:active:scale-100 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100;
 }
 
 @utility input-field {

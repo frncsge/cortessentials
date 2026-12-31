@@ -877,7 +877,7 @@ export default function Book() {
     >
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b surface">
-        <div className="max-w-7xl mx-auto px-page h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-page h-18 flex items-center justify-between gap-4">
           <Link
             to="/"
             className="font-display text-subheading tracking-tight text-dark shrink-0"
