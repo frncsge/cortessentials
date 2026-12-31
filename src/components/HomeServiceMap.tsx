@@ -402,7 +402,7 @@ export default function HomeServiceMap({
     <div className="absolute inset-0 bg-surface-subtle overflow-hidden">
       <div
         ref={containerRef}
-        className="absolute inset-0 cursor-grab active:cursor-grabbing"
+        className="h-full w-full cursor-grab active:cursor-grabbing"
         aria-label="Interactive map of Bohol"
       />
 
