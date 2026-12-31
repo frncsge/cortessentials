@@ -4,19 +4,10 @@ import {
   Marker as MapLibreMarker,
   setWorkerUrl,
   type GeoJSONSource,
-  type MapMouseEvent,
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
-
-setWorkerUrl(maplibreWorkerUrl);
-import {
-  LuCheck,
-  LuCompass,
-  LuMinus,
-  LuPlus,
-  LuX,
-} from "react-icons/lu";
+import { LuCheck, LuX } from "react-icons/lu";
 import {
   SHOP_COORDS,
   isWithinBohol,
@@ -24,31 +15,43 @@ import {
   type LatLng,
   type LngLatTuple,
 } from "../../shared/homeService";
+import { HOME_SERVICE_COPY } from "../constants/homeService";
 import {
-  ADJUST_PIN_MIN_ZOOM,
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   MAPLIBRE_MAX_BOUNDS,
+  MAP_ANIMATION_MS,
+  MAP_ZOOM,
   OPENFREEMAP_POSITRON_STYLE_URL,
   ROUTE_CASING_LAYER_ID,
   ROUTE_FALLBACK_LAYER_ID,
   ROUTE_LINE_LAYER_ID,
   ROUTE_SOURCE_ID,
+  ROUTE_STYLE,
   SELECTED_PLACE_ZOOM,
   buildEmptyRouteGeoJson,
   buildRouteGeoJson,
   computePointsBounds,
   createDestinationPinElement,
   createShopPinElement,
+  getFitBoundsPadding,
 } from "../utils/homeServiceMap";
+import HomeServiceMapControls from "./HomeServiceMapControls";
+
+setWorkerUrl(maplibreWorkerUrl);
 
 type HomeServiceMapProps = {
   selectedCoords: LatLng | null;
   routeData: HomeServiceRouteResponse | null;
   isAdjustingPin: boolean;
+  locatingUser: boolean;
+  showPinHint: boolean;
   recenterNonce: number;
   focusNonce: number;
-  onMapPick: (coords: LatLng) => void;
+  onMapInteract?: () => void;
+  onEnterAdjustPin: () => void;
+  onUseMyLocation: () => void;
+  onRecenterBohol: () => void;
   onConfirmAdjustPin: (coords: LatLng) => void;
   onCancelAdjustPin: () => void;
 };
@@ -60,25 +63,24 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-function isDesktopViewport(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(min-width: 1024px)").matches
-  );
-}
-
 export default function HomeServiceMap({
   selectedCoords,
   routeData,
   isAdjustingPin,
+  locatingUser,
+  showPinHint,
   recenterNonce,
   focusNonce,
-  onMapPick,
+  onMapInteract,
+  onEnterAdjustPin,
+  onUseMyLocation,
+  onRecenterBohol,
   onConfirmAdjustPin,
   onCancelAdjustPin,
 }: HomeServiceMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const shopMarkerRef = useRef<MapLibreMarker | null>(null);
   const destinationMarkerRef = useRef<MapLibreMarker | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
@@ -87,15 +89,15 @@ export default function HomeServiceMap({
   const [draggedCenter, setDraggedCenter] = useState<LatLng | null>(null);
 
   const isAdjustingPinRef = useRef(isAdjustingPin);
-  const onMapPickRef = useRef(onMapPick);
+  const onMapInteractRef = useRef(onMapInteract);
 
   useEffect(() => {
     isAdjustingPinRef.current = isAdjustingPin;
   }, [isAdjustingPin]);
 
   useEffect(() => {
-    onMapPickRef.current = onMapPick;
-  }, [onMapPick]);
+    onMapInteractRef.current = onMapInteract;
+  }, [onMapInteract]);
 
   // Initialize MapLibre GL JS with OpenFreeMap Positron monochrome style
   useEffect(() => {
@@ -109,8 +111,8 @@ export default function HomeServiceMap({
         style: OPENFREEMAP_POSITRON_STYLE_URL,
         center: DEFAULT_MAP_CENTER,
         zoom: DEFAULT_MAP_ZOOM,
-        minZoom: 8.5,
-        maxZoom: 18,
+        minZoom: MAP_ZOOM.min,
+        maxZoom: MAP_ZOOM.max,
         maxBounds: MAPLIBRE_MAX_BOUNDS,
         attributionControl: false,
         dragRotate: false,
@@ -118,20 +120,13 @@ export default function HomeServiceMap({
       });
     } catch {
       queueMicrotask(() => {
-        setMapError("Unable to initialize the interactive map in this browser.");
+        setMapError(HOME_SERVICE_COPY.mapInitError);
       });
       return;
     }
 
     map.touchZoomRotate.disableRotation();
     mapRef.current = map;
-
-    const shopMarker = new MapLibreMarker({
-      element: createShopPinElement(),
-      anchor: "bottom",
-    })
-      .setLngLat([SHOP_COORDS.lng, SHOP_COORDS.lat])
-      .addTo(map);
 
     map.on("load", () => {
       if (!map.getSource(ROUTE_SOURCE_ID)) {
@@ -150,9 +145,9 @@ export default function HomeServiceMap({
             "line-join": "round",
           },
           paint: {
-            "line-color": "#ffffff",
-            "line-width": 6.5,
-            "line-opacity": 0.95,
+            "line-color": ROUTE_STYLE.casingColor,
+            "line-width": ROUTE_STYLE.casingWidth,
+            "line-opacity": ROUTE_STYLE.casingOpacity,
           },
         });
 
@@ -166,8 +161,8 @@ export default function HomeServiceMap({
             "line-join": "round",
           },
           paint: {
-            "line-color": "#000000",
-            "line-width": 3.5,
+            "line-color": ROUTE_STYLE.lineColor,
+            "line-width": ROUTE_STYLE.lineWidth,
           },
         });
 
@@ -181,9 +176,9 @@ export default function HomeServiceMap({
             "line-join": "round",
           },
           paint: {
-            "line-color": "#525252",
-            "line-width": 2.5,
-            "line-dasharray": [2.5, 2.5],
+            "line-color": ROUTE_STYLE.fallbackColor,
+            "line-width": ROUTE_STYLE.fallbackWidth,
+            "line-dasharray": ROUTE_STYLE.fallbackDashArray,
           },
         });
       }
@@ -191,12 +186,16 @@ export default function HomeServiceMap({
       setMapReady(true);
     });
 
-    map.on("click", (event: MapMouseEvent) => {
-      if (isAdjustingPinRef.current) return;
-      onMapPickRef.current({
-        lat: event.lngLat.lat,
-        lng: event.lngLat.lng,
-      });
+    map.on("click", () => {
+      if (!isAdjustingPinRef.current) {
+        onMapInteractRef.current?.();
+      }
+    });
+
+    map.on("dragstart", () => {
+      if (!isAdjustingPinRef.current) {
+        onMapInteractRef.current?.();
+      }
     });
 
     map.on("movestart", () => {
@@ -226,7 +225,8 @@ export default function HomeServiceMap({
 
     return () => {
       resizeObserver.disconnect();
-      shopMarker.remove();
+      shopMarkerRef.current?.remove();
+      shopMarkerRef.current = null;
       destinationMarkerRef.current?.remove();
       destinationMarkerRef.current = null;
       map.remove();
@@ -235,19 +235,46 @@ export default function HomeServiceMap({
     };
   }, []);
 
-  // Enter Grab-style Adjust pin crosshair mode
+  // Sync crosshair coordinates to the current map center without moving/zooming the camera
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isAdjustingPin) return;
 
-    const target = selectedCoords ?? SHOP_COORDS;
-
-    map.flyTo({
-      center: [target.lng, target.lat],
-      zoom: Math.max(map.getZoom(), ADJUST_PIN_MIN_ZOOM),
-      duration: prefersReducedMotion() ? 0 : 450,
+    const currentCenter = map.getCenter();
+    queueMicrotask(() => {
+      setDraggedCenter({ lat: currentCenter.lat, lng: currentCenter.lng });
     });
-  }, [isAdjustingPin, selectedCoords]);
+  }, [isAdjustingPin]);
+
+  // Show shop origin marker only while an active driving route is displayed
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const shouldShowShopMarker =
+      !isAdjustingPin &&
+      selectedCoords !== null &&
+      routeData !== null &&
+      routeData.source !== "at_shop";
+
+    if (!shouldShowShopMarker) {
+      shopMarkerRef.current?.remove();
+      shopMarkerRef.current = null;
+      return;
+    }
+
+    const origin = routeData.origin;
+    if (!shopMarkerRef.current) {
+      shopMarkerRef.current = new MapLibreMarker({
+        element: createShopPinElement(),
+        anchor: "bottom",
+      })
+        .setLngLat([origin.lng, origin.lat])
+        .addTo(map);
+    } else {
+      shopMarkerRef.current.setLngLat([origin.lng, origin.lat]);
+    }
+  }, [isAdjustingPin, selectedCoords, routeData]);
 
   // Sync destination pin marker
   useEffect(() => {
@@ -305,7 +332,7 @@ export default function HomeServiceMap({
     const map = mapRef.current;
     if (!map || !mapReady || isAdjustingPin || !routeData) return;
 
-    const duration = prefersReducedMotion() ? 0 : 550;
+    const duration = prefersReducedMotion() ? 0 : MAP_ANIMATION_MS.fitBounds;
 
     if (routeData.source === "at_shop") {
       map.flyTo({
@@ -325,12 +352,9 @@ export default function HomeServiceMap({
     const bounds = computePointsBounds(points);
     if (!bounds) return;
 
-    const desktop = isDesktopViewport();
     map.fitBounds(bounds, {
-      padding: desktop
-        ? { top: 72, bottom: 72, left: 72, right: 72 }
-        : { top: 92, bottom: 185, left: 48, right: 48 },
-      maxZoom: 15.5,
+      padding: getFitBoundsPadding(),
+      maxZoom: MAP_ZOOM.fitBoundsMax,
       duration,
     });
   }, [mapReady, isAdjustingPin, routeData]);
@@ -342,8 +366,8 @@ export default function HomeServiceMap({
 
     map.flyTo({
       center: [selectedCoords.lng, selectedCoords.lat],
-      zoom: Math.max(map.getZoom(), 13.5),
-      duration: prefersReducedMotion() ? 0 : 450,
+      zoom: Math.max(map.getZoom(), MAP_ZOOM.focusMin),
+      duration: prefersReducedMotion() ? 0 : MAP_ANIMATION_MS.pan,
     });
   }, [focusNonce, selectedCoords, isAdjustingPin]);
 
@@ -355,23 +379,19 @@ export default function HomeServiceMap({
     map.flyTo({
       center: DEFAULT_MAP_CENTER,
       zoom: DEFAULT_MAP_ZOOM,
-      duration: prefersReducedMotion() ? 0 : 450,
+      duration: prefersReducedMotion() ? 0 : MAP_ANIMATION_MS.pan,
     });
   }, [recenterNonce]);
 
   const handleZoomIn = () => {
-    mapRef.current?.zoomIn({ duration: prefersReducedMotion() ? 0 : 200 });
+    mapRef.current?.zoomIn({
+      duration: prefersReducedMotion() ? 0 : MAP_ANIMATION_MS.zoom,
+    });
   };
 
   const handleZoomOut = () => {
-    mapRef.current?.zoomOut({ duration: prefersReducedMotion() ? 0 : 200 });
-  };
-
-  const handleRecenter = () => {
-    mapRef.current?.flyTo({
-      center: DEFAULT_MAP_CENTER,
-      zoom: DEFAULT_MAP_ZOOM,
-      duration: prefersReducedMotion() ? 0 : 400,
+    mapRef.current?.zoomOut({
+      duration: prefersReducedMotion() ? 0 : MAP_ANIMATION_MS.zoom,
     });
   };
 
@@ -382,7 +402,7 @@ export default function HomeServiceMap({
     <div className="relative h-full w-full bg-surface-subtle overflow-hidden">
       <div
         ref={containerRef}
-        className={`h-full w-full ${isAdjustingPin ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
+        className="h-full w-full cursor-grab active:cursor-grabbing"
         aria-label="Interactive map of Bohol"
       />
 
@@ -398,15 +418,15 @@ export default function HomeServiceMap({
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <div className="relative flex flex-col items-center -translate-y-4">
               <span
-                className={`mb-2 rounded-full px-3 py-1 text-xs font-medium shadow-sm whitespace-nowrap transition-colors ${
+                className={`mb-2 rounded-full px-4 py-1 text-xs font-medium shadow-sm whitespace-nowrap transition-colors ${
                   isCrosshairValid
                     ? "bg-dark text-light"
                     : "bg-danger text-light"
                 }`}
               >
                 {isCrosshairValid
-                  ? "Drag map to place pin"
-                  : "Outside Bohol service area"}
+                  ? HOME_SERVICE_COPY.dragToPlacePin
+                  : HOME_SERVICE_COPY.outsideServiceArea}
               </span>
 
               <div
@@ -430,36 +450,41 @@ export default function HomeServiceMap({
 
               <span
                 className={`block rounded-full bg-dark/30 transition-all duration-150 ${
-                  isDragging ? "h-1.5 w-2.5 opacity-60" : "h-1.5 w-3.5 opacity-100"
+                  isDragging
+                    ? "h-1.5 w-2.5 opacity-60"
+                    : "h-1.5 w-3.5 opacity-100"
                 }`}
               />
             </div>
           </div>
 
-          <div className="absolute inset-x-4 bottom-5 z-20 flex justify-center pb-[env(safe-area-inset-bottom)]">
-            <div className="flex items-center gap-2 rounded-xl bg-light border border-border-default p-2 shadow-sm">
+          <div className="absolute inset-x-4 bottom-4 md:bottom-6 xl:bottom-8 z-20 flex justify-center pb-[env(safe-area-inset-bottom)]">
+            <div className="flex items-center gap-2 rounded-2xl map-surface p-2">
               <button
                 type="button"
                 onClick={() => {
                   setDraggedCenter(null);
                   onCancelAdjustPin();
                 }}
-                className="btn-outline h-10 min-h-10 px-4 text-sm"
+                className="btn-outline h-10 min-h-10 px-4 rounded-xl text-sm"
               >
-                <LuX size={15} aria-hidden="true" />
+                <LuX size={16} aria-hidden="true" />
                 <span>Cancel</span>
               </button>
               <button
                 type="button"
                 disabled={!isCrosshairValid}
                 onClick={() => {
-                  const committed = crosshairCenter;
+                  const center = mapRef.current?.getCenter();
+                  const committed = center
+                    ? { lat: center.lat, lng: center.lng }
+                    : crosshairCenter;
                   setDraggedCenter(null);
                   onConfirmAdjustPin(committed);
                 }}
-                className="btn-primary h-10 min-h-10 px-5 text-sm"
+                className="btn-primary h-10 min-h-10 px-4 rounded-xl text-sm"
               >
-                <LuCheck size={15} aria-hidden="true" />
+                <LuCheck size={16} aria-hidden="true" />
                 <span>Confirm pin</span>
               </button>
             </div>
@@ -467,79 +492,17 @@ export default function HomeServiceMap({
         </>
       )}
 
-      {/* Minimalist Map Controls */}
-      <div
-        className={`absolute right-3 z-10 flex flex-col gap-1.5 transition-all ${
-          isAdjustingPin
-            ? "bottom-24 lg:bottom-12"
-            : "bottom-40 lg:bottom-11"
-        }`}
-      >
-        <div className="flex flex-col rounded-xl bg-light border border-border-strong overflow-hidden divide-y divide-border-subtle">
-          <button
-            type="button"
-            onClick={handleZoomIn}
-            aria-label="Zoom in"
-            className="h-9 w-9 flex items-center justify-center text-dark hover:bg-hover-subtle active:bg-surface-subtle cursor-pointer transition-colors"
-          >
-            <LuPlus size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={handleZoomOut}
-            aria-label="Zoom out"
-            className="h-9 w-9 flex items-center justify-center text-dark hover:bg-hover-subtle active:bg-surface-subtle cursor-pointer transition-colors"
-          >
-            <LuMinus size={16} aria-hidden="true" />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleRecenter}
-          title="Recenter on Bohol"
-          aria-label="Recenter on Bohol"
-          className="h-9 w-9 rounded-xl bg-light border border-border-strong flex items-center justify-center text-dark hover:bg-hover-subtle active:bg-surface-subtle cursor-pointer transition-colors"
-        >
-          <LuCompass size={16} aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Required OpenStreetMap, OpenFreeMap & Geoapify Attribution */}
-      <div
-        className={`absolute right-2.5 z-10 rounded-md bg-light/85 backdrop-blur-xs border border-border-subtle px-2 py-0.5 text-[10px] leading-tight text-muted ${
-          isAdjustingPin
-            ? "top-3 lg:top-auto lg:bottom-2.5"
-            : "top-17 lg:top-auto lg:bottom-2.5"
-        }`}
-      >
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-dark transition-colors"
-        >
-          © OpenStreetMap
-        </a>
-        {" · "}
-        <a
-          href="https://openfreemap.org"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-dark transition-colors"
-        >
-          OpenFreeMap
-        </a>
-        {" · "}
-        <a
-          href="https://www.geoapify.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-dark transition-colors"
-        >
-          Powered by Geoapify
-        </a>
-      </div>
+      <HomeServiceMapControls
+        hasSelectedLocation={selectedCoords !== null}
+        isAdjustingPin={isAdjustingPin}
+        locatingUser={locatingUser}
+        showPinHint={showPinHint}
+        onEnterAdjustPin={onEnterAdjustPin}
+        onUseMyLocation={onUseMyLocation}
+        onRecenterBohol={onRecenterBohol}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+      />
     </div>
   );
 }

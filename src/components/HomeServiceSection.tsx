@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { FaFacebookMessenger } from "react-icons/fa6";
 import {
   easeOut,
   motion,
@@ -11,8 +10,9 @@ import {
   useTransform,
 } from "motion/react";
 import { HOME_SERVICE_PRICING } from "../../shared/homeService";
-import { HOME_SERVICE_URL, MESSENGER_URL } from "../constants/links";
+import { HOME_SERVICE_URL } from "../constants/links";
 import { SCRAMBLE_REPLAY_EVENT } from "../utils/sectionNavigation";
+import MessengerLink from "./MessengerLink";
 import scissorImg from "../assets/scissor.webp";
 
 const TARGET_DIGITS = String(HOME_SERVICE_PRICING.basePricePhp);
@@ -186,15 +186,10 @@ function HomeServiceSection() {
               Calculate price
             </Link>
 
-            <a
-              href={MESSENGER_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 h-11 min-h-11 rounded-lg px-6 bg-messenger text-light text-sm font-medium whitespace-nowrap hover:bg-messenger-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-messenger focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100"
-            >
-              <FaFacebookMessenger size={16} aria-hidden="true" />
-              <span>DM for arrangements</span>
-            </a>
+            <MessengerLink
+              label="DM for arrangements"
+              className="h-11 min-h-11 px-6 text-sm focus-visible:ring-offset-dark"
+            />
           </motion.div>
         </div>
 

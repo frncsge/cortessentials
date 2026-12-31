@@ -30,7 +30,76 @@ export const DEFAULT_MAP_CENTER: [number, number] = [
 
 export const DEFAULT_MAP_ZOOM = 10.2;
 export const SELECTED_PLACE_ZOOM = 14.5;
-export const ADJUST_PIN_MIN_ZOOM = 15;
+
+export const MAP_ZOOM = {
+  min: 8.5,
+  max: 18,
+  focusMin: 13.5,
+  fitBoundsMax: 15.5,
+} as const;
+
+export const MAP_ANIMATION_MS = {
+  zoom: 200,
+  pan: 450,
+  fitBounds: 550,
+} as const;
+
+export const MAP_ANIMATION_S = {
+  pinHint: 0.18,
+} as const;
+
+export const ROUTE_STYLE = {
+  casingColor: "#ffffff",
+  casingWidth: 6.5,
+  casingOpacity: 0.95,
+  lineColor: "#000000",
+  lineWidth: 3.5,
+  fallbackColor: "#525252",
+  fallbackWidth: 2.5,
+  fallbackDashArray: [2.5, 2.5] as [number, number],
+} as const;
+
+export const FIT_BOUNDS_PADDING = {
+  mobile: { top: 88, bottom: 320, left: 48, right: 48 },
+  sm: { top: 88, bottom: 96, left: 320, right: 32 },
+  md: { top: 104, bottom: 104, left: 368, right: 48 },
+  xl: { top: 104, bottom: 104, left: 416, right: 48 },
+} as const;
+
+const MOBILE_MAX_BOTTOM_PADDING_RATIO = 0.44;
+const MAP_BREAKPOINT_QUERIES = {
+  sm: "(min-width: 640px)",
+  md: "(min-width: 768px)",
+  xl: "(min-width: 1280px)",
+} as const;
+
+export const HOME_SERVICE_ATTRIBUTION_LINKS = [
+  { label: "© OpenStreetMap", href: "https://www.openstreetmap.org/copyright" },
+  { label: "OpenFreeMap", href: "https://openfreemap.org" },
+  { label: "Powered by Geoapify", href: "https://www.geoapify.com/" },
+] as const;
+
+export function getFitBoundsPadding() {
+  if (typeof window === "undefined") {
+    return FIT_BOUNDS_PADDING.mobile;
+  }
+  if (window.matchMedia(MAP_BREAKPOINT_QUERIES.xl).matches) {
+    return FIT_BOUNDS_PADDING.xl;
+  }
+  if (window.matchMedia(MAP_BREAKPOINT_QUERIES.md).matches) {
+    return FIT_BOUNDS_PADDING.md;
+  }
+  if (window.matchMedia(MAP_BREAKPOINT_QUERIES.sm).matches) {
+    return FIT_BOUNDS_PADDING.sm;
+  }
+  return {
+    ...FIT_BOUNDS_PADDING.mobile,
+    bottom: Math.min(
+      FIT_BOUNDS_PADDING.mobile.bottom,
+      Math.round(window.innerHeight * MOBILE_MAX_BOTTOM_PADDING_RATIO),
+    ),
+  };
+}
 
 export const ROUTE_SOURCE_ID = "home-service-route-source";
 export const ROUTE_CASING_LAYER_ID = "home-service-route-casing";

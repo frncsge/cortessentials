@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Env } from "../env";
+import { getClientIp } from "../utils/rateLimit";
 
 type BookRequestBody = {
   turnstileToken?: string;
@@ -71,17 +72,6 @@ function isValidEmail(raw: string): boolean {
   if (!TLD_REGEX.test(tld)) return false;
 
   return labels.every((label) => DOMAIN_LABEL_REGEX.test(label));
-}
-
-function getClientIp(request: Request): string | undefined {
-  const cfIp = request.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
-
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim();
-
-  const realIp = request.headers.get("x-real-ip");
-  return realIp ? realIp.trim() : undefined;
 }
 
 function isLocalHostname(hostname: string): boolean {

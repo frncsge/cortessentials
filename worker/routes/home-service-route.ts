@@ -14,11 +14,17 @@ import {
   type LngLatTuple,
 } from "../../shared/homeService";
 import type { Env } from "../env";
+import {
+  HOME_SERVICE_CACHE_COORD_DECIMALS,
+  HOME_SERVICE_RATE_LIMITS,
+  HOME_SERVICE_WORKER_ERRORS,
+  homeServiceJsonResponse,
+} from "../utils/homeService";
+import { checkRateLimit, getRateLimitClientKey } from "../utils/rateLimit";
 
 const GEOAPIFY_ROUTING_ENDPOINT = "https://api.geoapify.com/v1/routing";
 const ROUTE_CACHE_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 const ROUTE_CACHE_VERSION = "v1";
-const CACHE_COORD_DECIMALS = 4;
 const GEOMETRY_COORD_DECIMALS = 5;
 const ROUTE_FETCH_TIMEOUT_MS = 8_000;
 
@@ -114,25 +120,11 @@ function buildRouteCacheKey(
   url.pathname = "/__cache/home-service/route";
   url.search = new URLSearchParams({
     v: ROUTE_CACHE_VERSION,
-    o: `${origin.lat.toFixed(CACHE_COORD_DECIMALS)},${origin.lng.toFixed(CACHE_COORD_DECIMALS)}`,
-    d: `${destination.lat.toFixed(CACHE_COORD_DECIMALS)},${destination.lng.toFixed(CACHE_COORD_DECIMALS)}`,
+    o: `${origin.lat.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)},${origin.lng.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)}`,
+    d: `${destination.lat.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)},${destination.lng.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)}`,
   }).toString();
   url.hash = "";
   return new Request(url.toString(), { method: "GET" });
-}
-
-function jsonResponse(
-  body: HomeServiceRouteResponse | HomeServiceRouteErrorResponse,
-  status: number,
-  cacheStatus?: "HIT" | "MISS" | "BYPASS",
-): Response {
-  const headers: Record<string, string> = {
-    "Cache-Control": "no-store",
-  };
-  if (cacheStatus) {
-    headers["X-Home-Service-Cache"] = cacheStatus;
-  }
-  return Response.json(body, { status, headers });
 }
 
 async function fetchGeoapifyDrivingRoute(
@@ -226,21 +218,24 @@ export async function handleHomeServiceRoute(
   ctx: ExecutionContext,
 ): Promise<Response> {
   if (request.method !== "POST") {
-    return jsonResponse({ error: "Method not allowed" }, 405);
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
+      { error: HOME_SERVICE_WORKER_ERRORS.methodNotAllowed },
+      405,
+    );
   }
 
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
       { error: "Invalid request payload.", code: "INVALID_COORDINATES" },
       400,
     );
   }
 
   if (!isValidLatLng(rawBody)) {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
       {
         error: "Please provide valid destination latitude and longitude.",
         code: "INVALID_COORDINATES",
@@ -255,9 +250,9 @@ export async function handleHomeServiceRoute(
   };
 
   if (!isWithinBohol(destination)) {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
       {
-        error: "Home service is currently available within Bohol only.",
+        error: HOME_SERVICE_WORKER_ERRORS.outOfBohol,
         code: "OUT_OF_SERVICE_AREA",
       },
       422,
@@ -269,7 +264,7 @@ export async function handleHomeServiceRoute(
     haversineDistanceMeters(SHOP_COORDS, destination) <
     SAME_LOCATION_THRESHOLD_METERS
   ) {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteResponse>(
       {
         origin: SHOP_COORDS,
         destination,
@@ -281,13 +276,13 @@ export async function handleHomeServiceRoute(
         pricing: calculateHomeServicePrice(0),
       },
       200,
-      "BYPASS",
+      { cacheStatus: "BYPASS" },
     );
   }
 
   const quantizedDestination: LatLng = {
-    lat: quantizeCoord(destination.lat, CACHE_COORD_DECIMALS),
-    lng: quantizeCoord(destination.lng, CACHE_COORD_DECIMALS),
+    lat: quantizeCoord(destination.lat, HOME_SERVICE_CACHE_COORD_DECIMALS),
+    lng: quantizeCoord(destination.lng, HOME_SERVICE_CACHE_COORD_DECIMALS),
   };
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
@@ -304,7 +299,7 @@ export async function handleHomeServiceRoute(
       if (cachedResponse) {
         const cachedData: unknown = await cachedResponse.json();
         if (isValidCachedRouteData(cachedData)) {
-          return jsonResponse(
+          return homeServiceJsonResponse<HomeServiceRouteResponse>(
             {
               origin: SHOP_COORDS,
               destination,
@@ -316,7 +311,7 @@ export async function handleHomeServiceRoute(
               pricing: calculateHomeServicePrice(cachedData.distanceMeters),
             },
             200,
-            "HIT",
+            { cacheStatus: "HIT" },
           );
         }
       }
@@ -325,7 +320,34 @@ export async function handleHomeServiceRoute(
     }
   }
 
-  // 2. Call Geoapify Routing API (free tier, drive mode, avoid ferries, GeoJSON geometry).
+  // 2. Enforce per-IP rate limit on uncached upstream routing calls; degrade gracefully to Haversine.
+  const allowed = await checkRateLimit({
+    limiter: env.HOME_SERVICE_GEO_LIMITER,
+    key: `route:${getRateLimitClientKey(request)}`,
+    fallbackLimit: HOME_SERVICE_RATE_LIMITS.routePerMin,
+    fallbackWindowMs: HOME_SERVICE_RATE_LIMITS.windowMs,
+  });
+
+  if (!allowed) {
+    const fallback = estimateFallbackRoute(destination, SHOP_COORDS);
+    return homeServiceJsonResponse<HomeServiceRouteResponse>(
+      {
+        origin: SHOP_COORDS,
+        destination,
+        distanceMeters: fallback.distanceMeters,
+        durationSeconds: fallback.durationSeconds,
+        routeCoordinates: null,
+        source: "haversine_fallback",
+        cached: false,
+        rateLimited: true,
+        pricing: calculateHomeServicePrice(fallback.distanceMeters),
+      },
+      200,
+      { cacheStatus: "BYPASS", rateLimited: true },
+    );
+  }
+
+  // 3. Call Geoapify Routing API (free tier, drive mode, avoid ferries, GeoJSON geometry).
   const apiKey = env.GEOAPIFY_API_KEY?.trim();
   if (apiKey) {
     const route = await fetchGeoapifyDrivingRoute(
@@ -350,7 +372,7 @@ export async function handleHomeServiceRoute(
         );
       }
 
-      return jsonResponse(
+      return homeServiceJsonResponse<HomeServiceRouteResponse>(
         {
           origin: SHOP_COORDS,
           destination,
@@ -362,7 +384,7 @@ export async function handleHomeServiceRoute(
           pricing: calculateHomeServicePrice(route.distanceMeters),
         },
         200,
-        "MISS",
+        { cacheStatus: "MISS" },
       );
     }
   } else {
@@ -371,9 +393,9 @@ export async function handleHomeServiceRoute(
     );
   }
 
-  // 3. Graceful Haversine fallback (intentionally never edge-cached).
+  // 4. Graceful Haversine fallback (intentionally never edge-cached).
   const fallback = estimateFallbackRoute(destination, SHOP_COORDS);
-  return jsonResponse(
+  return homeServiceJsonResponse<HomeServiceRouteResponse>(
     {
       origin: SHOP_COORDS,
       destination,
@@ -385,6 +407,6 @@ export async function handleHomeServiceRoute(
       pricing: calculateHomeServicePrice(fallback.distanceMeters),
     },
     200,
-    "BYPASS",
+    { cacheStatus: "BYPASS" },
   );
 }

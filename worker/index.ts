@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { HOME_SERVICE_API } from "../shared/homeService";
 import type { Env } from "./env";
 import { handleBook } from "./routes/book";
 import { handleBookingWebhook } from "./routes/booking-webhook";
@@ -24,15 +25,15 @@ export default {
       return handleBookingWebhook(request, env);
     }
 
-    if (pathname === "/api/home-service/route") {
+    if (pathname === HOME_SERVICE_API.route) {
       return handleHomeServiceRoute(request, env, ctx);
     }
 
-    if (pathname === "/api/home-service/autocomplete") {
+    if (pathname === HOME_SERVICE_API.autocomplete) {
       return handleHomeServiceAutocomplete(request, env, ctx);
     }
 
-    if (pathname === "/api/home-service/reverse") {
+    if (pathname === HOME_SERVICE_API.reverse) {
       return handleHomeServiceReverseGeocode(request, env, ctx);
     }
 

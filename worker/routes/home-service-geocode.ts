@@ -1,5 +1,6 @@
 import {
   BOHOL_BOUNDS,
+  FALLBACK_PIN_LABEL,
   SHOP_COORDS,
   isValidLatLng,
   isWithinBohol,
@@ -11,6 +12,13 @@ import {
   type LatLng,
 } from "../../shared/homeService";
 import type { Env } from "../env";
+import {
+  HOME_SERVICE_CACHE_COORD_DECIMALS,
+  HOME_SERVICE_RATE_LIMITS,
+  HOME_SERVICE_WORKER_ERRORS,
+  homeServiceJsonResponse,
+} from "../utils/homeService";
+import { checkRateLimit, getRateLimitClientKey } from "../utils/rateLimit";
 
 const GEOAPIFY_AUTOCOMPLETE_ENDPOINT =
   "https://api.geoapify.com/v1/geocode/autocomplete";
@@ -20,9 +28,9 @@ const GEOAPIFY_REVERSE_ENDPOINT =
 const AUTOCOMPLETE_CACHE_TTL_SECONDS = 60 * 60 * 6; // 6 hours
 const REVERSE_CACHE_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 const GEOCODE_CACHE_VERSION = "v1";
-const CACHE_COORD_DECIMALS = 4;
 const GEOCODE_FETCH_TIMEOUT_MS = 5_000;
 const MAX_SUGGESTIONS = 6;
+const AUTOCOMPLETE_UPSTREAM_LIMIT = 8;
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 120;
 
@@ -51,23 +59,6 @@ type CachedReverseAddress = {
   secondaryText: string;
   formatted: string;
 };
-
-function jsonResponse(
-  body:
-    | HomeServiceAutocompleteResponse
-    | HomeServiceReverseGeocodeResponse
-    | HomeServiceRouteErrorResponse,
-  status: number,
-  cacheStatus?: "HIT" | "MISS" | "BYPASS",
-): Response {
-  const headers: Record<string, string> = {
-    "Cache-Control": "no-store",
-  };
-  if (cacheStatus) {
-    headers["X-Home-Service-Cache"] = cacheStatus;
-  }
-  return Response.json(body, { status, headers });
-}
 
 function buildCacheKey(
   requestUrl: string,
@@ -120,9 +111,9 @@ function buildFallbackReverseResponse(
   const latLabel = `${Math.abs(coords.lat).toFixed(4)}° ${coords.lat >= 0 ? "N" : "S"}`;
   const lngLabel = `${Math.abs(coords.lng).toFixed(4)}° ${coords.lng >= 0 ? "E" : "W"}`;
   return {
-    primaryText: "Pinned location in Bohol",
+    primaryText: FALLBACK_PIN_LABEL,
     secondaryText: `${latLabel}, ${lngLabel}`,
-    formatted: `Pinned location in Bohol (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
+    formatted: `${FALLBACK_PIN_LABEL} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
     coords,
     isFallback: true,
   };
@@ -165,14 +156,21 @@ export async function handleHomeServiceAutocomplete(
   ctx: ExecutionContext,
 ): Promise<Response> {
   if (request.method !== "GET") {
-    return jsonResponse({ error: "Method not allowed" }, 405);
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
+      { error: HOME_SERVICE_WORKER_ERRORS.methodNotAllowed },
+      405,
+    );
   }
 
   const reqUrl = new URL(request.url);
   const rawQuery = (reqUrl.searchParams.get("q") ?? "").trim();
 
   if (rawQuery.length < MIN_QUERY_LENGTH || rawQuery.length > MAX_QUERY_LENGTH) {
-    return jsonResponse({ suggestions: [] }, 200, "BYPASS");
+    return homeServiceJsonResponse<HomeServiceAutocompleteResponse>(
+      { suggestions: [] },
+      200,
+      { cacheStatus: "BYPASS" },
+    );
   }
 
   const normalizedQuery = rawQuery.toLowerCase().replace(/\s+/g, " ");
@@ -189,7 +187,9 @@ export async function handleHomeServiceAutocomplete(
       if (cachedRes) {
         const cachedData: unknown = await cachedRes.json();
         if (isValidCachedSuggestions(cachedData)) {
-          return jsonResponse(cachedData, 200, "HIT");
+          return homeServiceJsonResponse(cachedData, 200, {
+            cacheStatus: "HIT",
+          });
         }
       }
     } catch (err) {
@@ -197,10 +197,36 @@ export async function handleHomeServiceAutocomplete(
     }
   }
 
+  const allowed = await checkRateLimit({
+    limiter: env.HOME_SERVICE_AUTOCOMPLETE_LIMITER,
+    key: `autocomplete:${getRateLimitClientKey(request)}`,
+    fallbackLimit: HOME_SERVICE_RATE_LIMITS.autocompletePerMin,
+    fallbackWindowMs: HOME_SERVICE_RATE_LIMITS.windowMs,
+  });
+
+  if (!allowed) {
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
+      {
+        error: HOME_SERVICE_WORKER_ERRORS.rateLimitedSearch,
+        code: "RATE_LIMITED",
+      },
+      429,
+      {
+        cacheStatus: "BYPASS",
+        rateLimited: true,
+        retryAfterSeconds: HOME_SERVICE_RATE_LIMITS.windowSeconds,
+      },
+    );
+  }
+
   const apiKey = env.GEOAPIFY_API_KEY?.trim();
   if (!apiKey) {
     console.warn("GEOAPIFY_API_KEY is not configured; returning empty autocomplete");
-    return jsonResponse({ suggestions: [] }, 200, "BYPASS");
+    return homeServiceJsonResponse<HomeServiceAutocompleteResponse>(
+      { suggestions: [] },
+      200,
+      { cacheStatus: "BYPASS" },
+    );
   }
 
   const upstreamUrl = new URL(GEOAPIFY_AUTOCOMPLETE_ENDPOINT);
@@ -213,7 +239,7 @@ export async function handleHomeServiceAutocomplete(
     "bias",
     `proximity:${SHOP_COORDS.lng},${SHOP_COORDS.lat}`,
   );
-  upstreamUrl.searchParams.set("limit", "8");
+  upstreamUrl.searchParams.set("limit", String(AUTOCOMPLETE_UPSTREAM_LIMIT));
   upstreamUrl.searchParams.set("lang", "en");
   upstreamUrl.searchParams.set("format", "json");
   upstreamUrl.searchParams.set("apiKey", apiKey);
@@ -228,12 +254,20 @@ export async function handleHomeServiceAutocomplete(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Network error";
     console.warn(`Geoapify Autocomplete failed (${message})`);
-    return jsonResponse({ suggestions: [] }, 200, "BYPASS");
+    return homeServiceJsonResponse<HomeServiceAutocompleteResponse>(
+      { suggestions: [] },
+      200,
+      { cacheStatus: "BYPASS" },
+    );
   }
 
   if (!response.ok) {
     console.warn(`Geoapify Autocomplete returned HTTP ${response.status}`);
-    return jsonResponse({ suggestions: [] }, 200, "BYPASS");
+    return homeServiceJsonResponse<HomeServiceAutocompleteResponse>(
+      { suggestions: [] },
+      200,
+      { cacheStatus: "BYPASS" },
+    );
   }
 
   let data: GeoapifyGeocodeResponse;
@@ -241,7 +275,11 @@ export async function handleHomeServiceAutocomplete(
     data = (await response.json()) as GeoapifyGeocodeResponse;
   } catch {
     console.warn("Failed to parse Geoapify Autocomplete response");
-    return jsonResponse({ suggestions: [] }, 200, "BYPASS");
+    return homeServiceJsonResponse<HomeServiceAutocompleteResponse>(
+      { suggestions: [] },
+      200,
+      { cacheStatus: "BYPASS" },
+    );
   }
 
   const seen = new Set<string>();
@@ -257,7 +295,7 @@ export async function handleHomeServiceAutocomplete(
     const parts = formatAddressParts(item);
     if (!parts) continue;
 
-    const dedupeKey = `${parts.formatted.toLowerCase()}|${coords.lat.toFixed(4)},${coords.lng.toFixed(4)}`;
+    const dedupeKey = `${parts.formatted.toLowerCase()}|${coords.lat.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)},${coords.lng.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
@@ -289,7 +327,7 @@ export async function handleHomeServiceAutocomplete(
     );
   }
 
-  return jsonResponse(payload, 200, "MISS");
+  return homeServiceJsonResponse(payload, 200, { cacheStatus: "MISS" });
 }
 
 export async function handleHomeServiceReverseGeocode(
@@ -298,7 +336,10 @@ export async function handleHomeServiceReverseGeocode(
   ctx: ExecutionContext,
 ): Promise<Response> {
   if (request.method !== "GET") {
-    return jsonResponse({ error: "Method not allowed" }, 405);
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
+      { error: HOME_SERVICE_WORKER_ERRORS.methodNotAllowed },
+      405,
+    );
   }
 
   const reqUrl = new URL(request.url);
@@ -311,7 +352,7 @@ export async function handleHomeServiceReverseGeocode(
     rawLat.trim() === "" ||
     rawLng.trim() === ""
   ) {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
       {
         error: "Please provide valid latitude and longitude parameters.",
         code: "INVALID_COORDINATES",
@@ -326,7 +367,7 @@ export async function handleHomeServiceReverseGeocode(
   };
 
   if (!isValidLatLng(coords)) {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
       {
         error: "Please provide valid latitude and longitude parameters.",
         code: "INVALID_COORDINATES",
@@ -336,9 +377,9 @@ export async function handleHomeServiceReverseGeocode(
   }
 
   if (!isWithinBohol(coords)) {
-    return jsonResponse(
+    return homeServiceJsonResponse<HomeServiceRouteErrorResponse>(
       {
-        error: "Home service is currently available within Bohol only.",
+        error: HOME_SERVICE_WORKER_ERRORS.outOfBohol,
         code: "OUT_OF_SERVICE_AREA",
       },
       422,
@@ -346,8 +387,8 @@ export async function handleHomeServiceReverseGeocode(
   }
 
   const quantized: LatLng = {
-    lat: quantizeCoord(coords.lat, CACHE_COORD_DECIMALS),
-    lng: quantizeCoord(coords.lng, CACHE_COORD_DECIMALS),
+    lat: quantizeCoord(coords.lat, HOME_SERVICE_CACHE_COORD_DECIMALS),
+    lng: quantizeCoord(coords.lng, HOME_SERVICE_CACHE_COORD_DECIMALS),
   };
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
@@ -355,7 +396,7 @@ export async function handleHomeServiceReverseGeocode(
     request.url,
     "/__cache/home-service/reverse",
     {
-      c: `${quantized.lat.toFixed(CACHE_COORD_DECIMALS)},${quantized.lng.toFixed(CACHE_COORD_DECIMALS)}`,
+      c: `${quantized.lat.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)},${quantized.lng.toFixed(HOME_SERVICE_CACHE_COORD_DECIMALS)}`,
     },
   );
 
@@ -365,14 +406,14 @@ export async function handleHomeServiceReverseGeocode(
       if (cachedRes) {
         const cachedData: unknown = await cachedRes.json();
         if (isValidCachedReverse(cachedData)) {
-          return jsonResponse(
+          return homeServiceJsonResponse<HomeServiceReverseGeocodeResponse>(
             {
               ...cachedData,
               coords,
               isFallback: false,
             },
             200,
-            "HIT",
+            { cacheStatus: "HIT" },
           );
         }
       }
@@ -381,10 +422,26 @@ export async function handleHomeServiceReverseGeocode(
     }
   }
 
+  const allowed = await checkRateLimit({
+    limiter: env.HOME_SERVICE_GEO_LIMITER,
+    key: `reverse:${getRateLimitClientKey(request)}`,
+    fallbackLimit: HOME_SERVICE_RATE_LIMITS.reversePerMin,
+    fallbackWindowMs: HOME_SERVICE_RATE_LIMITS.windowMs,
+  });
+
+  if (!allowed) {
+    return homeServiceJsonResponse(buildFallbackReverseResponse(coords), 200, {
+      cacheStatus: "BYPASS",
+      rateLimited: true,
+    });
+  }
+
   const apiKey = env.GEOAPIFY_API_KEY?.trim();
   if (!apiKey) {
     console.warn("GEOAPIFY_API_KEY is not configured; using fallback reverse address");
-    return jsonResponse(buildFallbackReverseResponse(coords), 200, "BYPASS");
+    return homeServiceJsonResponse(buildFallbackReverseResponse(coords), 200, {
+      cacheStatus: "BYPASS",
+    });
   }
 
   const upstreamUrl = new URL(GEOAPIFY_REVERSE_ENDPOINT);
@@ -404,12 +461,16 @@ export async function handleHomeServiceReverseGeocode(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Network error";
     console.warn(`Geoapify Reverse Geocode failed (${message})`);
-    return jsonResponse(buildFallbackReverseResponse(coords), 200, "BYPASS");
+    return homeServiceJsonResponse(buildFallbackReverseResponse(coords), 200, {
+      cacheStatus: "BYPASS",
+    });
   }
 
   if (!response.ok) {
     console.warn(`Geoapify Reverse Geocode returned HTTP ${response.status}`);
-    return jsonResponse(buildFallbackReverseResponse(coords), 200, "BYPASS");
+    return homeServiceJsonResponse(buildFallbackReverseResponse(coords), 200, {
+      cacheStatus: "BYPASS",
+    });
   }
 
   let data: GeoapifyGeocodeResponse;
@@ -417,13 +478,17 @@ export async function handleHomeServiceReverseGeocode(
     data = (await response.json()) as GeoapifyGeocodeResponse;
   } catch {
     console.warn("Failed to parse Geoapify Reverse Geocode response");
-    return jsonResponse(buildFallbackReverseResponse(coords), 200, "BYPASS");
+    return homeServiceJsonResponse(buildFallbackReverseResponse(coords), 200, {
+      cacheStatus: "BYPASS",
+    });
   }
 
   const first = data.results?.[0];
   const parts = first ? formatAddressParts(first) : null;
   if (!parts) {
-    return jsonResponse(buildFallbackReverseResponse(coords), 200, "BYPASS");
+    return homeServiceJsonResponse(buildFallbackReverseResponse(coords), 200, {
+      cacheStatus: "BYPASS",
+    });
   }
 
   if (cache) {
@@ -441,13 +506,13 @@ export async function handleHomeServiceReverseGeocode(
     );
   }
 
-  return jsonResponse(
+  return homeServiceJsonResponse<HomeServiceReverseGeocodeResponse>(
     {
       ...parts,
       coords,
       isFallback: false,
     },
     200,
-    "MISS",
+    { cacheStatus: "MISS" },
   );
 }

@@ -59,12 +59,14 @@ export type HomeServiceRouteResponse = {
   routeCoordinates: LngLatTuple[] | null;
   source: HomeServiceRouteSource;
   cached: boolean;
+  rateLimited?: boolean;
   pricing: HomeServicePriceBreakdown;
 };
 
 export type HomeServiceRouteErrorCode =
   | "INVALID_COORDINATES"
-  | "OUT_OF_SERVICE_AREA";
+  | "OUT_OF_SERVICE_AREA"
+  | "RATE_LIMITED";
 
 export type HomeServiceRouteErrorResponse = {
   error: string;
@@ -102,6 +104,13 @@ export const SHOP_COORDS: LatLng = {
 
 export const SHOP_NAME = "CORTEssentials";
 export const SHOP_AREA_LABEL = "Carmen, Bohol";
+export const FALLBACK_PIN_LABEL = "Pinned location in Bohol";
+
+export const HOME_SERVICE_API = {
+  route: "/api/home-service/route",
+  autocomplete: "/api/home-service/autocomplete",
+  reverse: "/api/home-service/reverse",
+} as const;
 
 /**
  * Placeholder home service rates — update once exact rates are confirmed with the barber.

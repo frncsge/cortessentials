@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
 import {
-  LuChevronDown,
-  LuChevronUp,
-  LuCrosshair,
-  LuExternalLink,
-} from "react-icons/lu";
-import {
-  formatTravelDuration,
+  FALLBACK_PIN_LABEL,
+  HOME_SERVICE_API,
   isWithinBohol,
   type HomeServicePlaceSuggestion,
   type HomeServiceReverseGeocodeResponse,
@@ -15,21 +9,20 @@ import {
   type HomeServiceRouteResponse,
   type LatLng,
 } from "../../shared/homeService";
-import BackButton from "../components/BackButton";
 import HomeServiceEstimateCard, {
   type SelectedPlaceInfo,
 } from "../components/HomeServiceEstimateCard";
 import HomeServiceMap from "../components/HomeServiceMap";
+import HomeServiceMobileDrawer from "../components/HomeServiceMobileDrawer";
 import HomeServiceSearch from "../components/HomeServiceSearch";
-import { Skeleton } from "../components/Skeleton";
-import { MESSENGER_URL } from "../constants/links";
-
-const OUT_OF_BOHOL_MESSAGE =
-  "Home service is currently available within road-accessible Bohol only.";
+import Navbar from "../components/Navbar";
+import {
+  GEOLOCATION_OPTIONS,
+  HOME_SERVICE_COPY,
+} from "../constants/homeService";
+import { navLinks } from "../constants/navLinks";
 
 export default function HomeServiceEstimate() {
-  const navigate = useNavigate();
-
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCoords, setSelectedCoords] = useState<LatLng | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<SelectedPlaceInfo | null>(
@@ -48,6 +41,7 @@ export default function HomeServiceEstimate() {
   const [locatingUser, setLocatingUser] = useState(false);
   const [geolocationError, setGeolocationError] = useState<string | null>(null);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const [pinHintDismissed, setPinHintDismissed] = useState(false);
   const [recenterNonce, setRecenterNonce] = useState(0);
   const [focusNonce, setFocusNonce] = useState(0);
 
@@ -71,7 +65,7 @@ export default function HomeServiceEstimate() {
     setRouteError(null);
 
     try {
-      const response = await fetch("/api/home-service/route", {
+      const response = await fetch(HOME_SERVICE_API.route, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lat: coords.lat, lng: coords.lng }),
@@ -87,21 +81,18 @@ export default function HomeServiceEstimate() {
       if (!response.ok) {
         const errPayload = payload as HomeServiceRouteErrorResponse;
         if (errPayload.code === "OUT_OF_SERVICE_AREA") {
-          setOutOfBoundsMessage(errPayload.error || OUT_OF_BOHOL_MESSAGE);
+          setOutOfBoundsMessage(errPayload.error || HOME_SERVICE_COPY.outOfBohol);
         } else {
-          setRouteError(
-            errPayload.error || "Could not calculate estimate. Try again.",
-          );
+          setRouteError(errPayload.error || HOME_SERVICE_COPY.routeCalcError);
         }
         return;
       }
 
       setRouteData(payload as HomeServiceRouteResponse);
+      setMobileSheetExpanded(true);
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
-      setRouteError(
-        "Network error while calculating route. Please try again.",
-      );
+      setRouteError(HOME_SERVICE_COPY.routeNetworkError);
     } finally {
       if (!controller.signal.aborted) {
         setLoadingRoute(false);
@@ -118,7 +109,7 @@ export default function HomeServiceEstimate() {
 
     try {
       const response = await fetch(
-        `/api/home-service/reverse?lat=${encodeURIComponent(coords.lat)}&lng=${encodeURIComponent(coords.lng)}`,
+        `${HOME_SERVICE_API.reverse}?lat=${encodeURIComponent(coords.lat)}&lng=${encodeURIComponent(coords.lng)}`,
         { signal: controller.signal },
       );
 
@@ -140,9 +131,9 @@ export default function HomeServiceEstimate() {
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
       setSelectedPlace({
-        primaryText: "Pinned location in Bohol",
+        primaryText: FALLBACK_PIN_LABEL,
         secondaryText: `${coords.lat.toFixed(4)}° N, ${coords.lng.toFixed(4)}° E`,
-        formatted: `Pinned location in Bohol (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
+        formatted: `${FALLBACK_PIN_LABEL} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
         isFallback: true,
       });
     } finally {
@@ -158,13 +149,14 @@ export default function HomeServiceEstimate() {
       options?: { presetPlace?: SelectedPlaceInfo; focusCamera?: boolean },
     ) => {
       if (!isWithinBohol(coords)) {
-        setOutOfBoundsMessage(OUT_OF_BOHOL_MESSAGE);
+        setOutOfBoundsMessage(HOME_SERVICE_COPY.outOfBohol);
         return;
       }
 
       setOutOfBoundsMessage(null);
       setGeolocationError(null);
       setRouteError(null);
+      setPinHintDismissed(true);
       setSelectedCoords(coords);
 
       if (options?.focusCamera) {
@@ -200,13 +192,6 @@ export default function HomeServiceEstimate() {
     [selectDestination],
   );
 
-  const handleMapPick = useCallback(
-    (coords: LatLng) => {
-      selectDestination(coords);
-    },
-    [selectDestination],
-  );
-
   const handleConfirmAdjustPin = useCallback(
     (coords: LatLng) => {
       setIsAdjustingPin(false);
@@ -232,7 +217,7 @@ export default function HomeServiceEstimate() {
 
   const handleUseMyLocation = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGeolocationError("Location access is not supported in this browser.");
+      setGeolocationError(HOME_SERVICE_COPY.geoUnsupported);
       return;
     }
 
@@ -248,9 +233,7 @@ export default function HomeServiceEstimate() {
           lng: position.coords.longitude,
         };
         if (!isWithinBohol(coords)) {
-          setGeolocationError(
-            "Your current location is outside Bohol. Search or tap a spot in Bohol instead.",
-          );
+          setGeolocationError(HOME_SERVICE_COPY.geoOutsideBohol);
           return;
         }
         selectDestination(coords, { focusCamera: true });
@@ -258,16 +241,12 @@ export default function HomeServiceEstimate() {
       (error) => {
         setLocatingUser(false);
         if (error.code === error.PERMISSION_DENIED) {
-          setGeolocationError(
-            "Location permission was denied. Search your area or tap on the map instead.",
-          );
+          setGeolocationError(HOME_SERVICE_COPY.geoDenied);
         } else {
-          setGeolocationError(
-            "Could not detect your location. Try searching or pinning on the map.",
-          );
+          setGeolocationError(HOME_SERVICE_COPY.geoUnavailable);
         }
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+      GEOLOCATION_OPTIONS,
     );
   }, [selectDestination]);
 
@@ -284,90 +263,57 @@ export default function HomeServiceEstimate() {
   const handleEnterAdjustPin = useCallback(() => {
     setOutOfBoundsMessage(null);
     setMobileSheetExpanded(false);
+    setPinHintDismissed(true);
     setIsAdjustingPin(true);
+  }, []);
+
+  const handleMapInteract = useCallback(() => {
+    setMobileSheetExpanded(false);
   }, []);
 
   return (
     <div className="min-h-svh bg-canvas flex flex-col">
-      {/* Focused Estimator Header (matches /book h-18 height) */}
-      <header className="sticky top-0 z-30 border-b surface shrink-0">
-        <div className="max-w-7xl mx-auto px-page h-18 flex items-center justify-between gap-4">
-          <Link
-            to="/"
-            className="font-display text-subheading tracking-tight text-dark shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm"
-          >
-            CORTEssentials
-          </Link>
+      <Navbar sectionLinks={navLinks} />
 
-          <BackButton
-            label="Home"
-            onClick={() => navigate("/")}
-          />
-        </div>
-      </header>
-
-      {/* Main Estimator Canvas: Desktop Split / Mobile Full-Bleed Map + Sheet */}
-      <main className="relative flex-1 h-[calc(100svh-4.5rem)] lg:grid lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[26rem_minmax(0,1fr)] overflow-hidden">
-        {/* Desktop Left Panel */}
-        <aside
-          aria-label="Home service price estimator"
-          className="hidden lg:flex lg:flex-col h-full bg-light border-r border-border-default overflow-y-auto"
-        >
-          <div className="p-5 space-y-5">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-dark">
-                Home service estimator
-              </h1>
-              <p className="text-xs text-muted mt-1 leading-relaxed">
-                Search an address or tap anywhere in Bohol to estimate your home
-                service price.
-              </p>
-            </div>
-
-            <HomeServiceSearch
-              value={searchQuery}
-              onValueChange={setSearchQuery}
-              onSelectPlace={handleSelectPlace}
-              onClear={handleClearSearch}
-              onUseMyLocation={handleUseMyLocation}
-              locatingUser={locatingUser}
-              geolocationError={geolocationError}
-              disabled={isAdjustingPin}
-            />
-
-            <HomeServiceEstimateCard
-              selectedCoords={selectedCoords}
-              selectedPlace={selectedPlace}
-              routeData={routeData}
-              loadingRoute={loadingRoute}
-              loadingAddress={loadingAddress}
-              outOfBoundsMessage={outOfBoundsMessage}
-              routeError={routeError}
-              onAdjustPin={handleEnterAdjustPin}
-              onRecenterBohol={handleRecenterBohol}
-              onRetryRoute={handleRetryRoute}
-            />
-          </div>
-        </aside>
-
-        {/* Full-bleed Map Area (Right pane on desktop, full viewport on mobile) */}
+      {/* Main Estimator Canvas: Full-Bleed Map + Floating Overlays */}
+      <main className="relative flex-1 h-[calc(100svh-4.5rem)] overflow-hidden">
         <section
           aria-label="Bohol map"
           className="relative h-full w-full overflow-hidden"
         >
-          {/* Mobile Floating Search Bar */}
+          {/* Desktop / Tablet Floating Estimate Card (Top-Left) */}
           {!isAdjustingPin && (
-            <div className="lg:hidden absolute top-3 inset-x-3 z-20">
+            <aside
+              aria-label="Home service price estimate"
+              className="hidden sm:block absolute top-4 left-4 md:top-6 md:left-6 xl:top-8 xl:left-8 z-20 w-72 md:w-80 xl:w-88"
+            >
+              <HomeServiceEstimateCard
+                selectedCoords={selectedCoords}
+                selectedPlace={selectedPlace}
+                routeData={routeData}
+                loadingRoute={loadingRoute}
+                loadingAddress={loadingAddress}
+                outOfBoundsMessage={outOfBoundsMessage}
+                geolocationError={geolocationError}
+                routeError={routeError}
+                onClearPin={handleClearSearch}
+                onRecenterBohol={handleRecenterBohol}
+                onDismissGeolocationError={() => setGeolocationError(null)}
+                onRetryRoute={handleRetryRoute}
+                variant="floating"
+              />
+            </aside>
+          )}
+
+          {/* Floating Search Bar (Full-Width on Mobile, Right of Card on sm–md, Centered on lg+) */}
+          {!isAdjustingPin && (
+            <div className="absolute top-4 inset-x-4 z-30 sm:left-80 sm:right-4 md:top-6 md:left-92 md:right-6 md:max-w-md md:ml-auto lg:ml-0 lg:max-w-none lg:right-auto lg:left-1/2 lg:-translate-x-1/2 lg:w-76 xl:top-8 xl:w-104">
               <HomeServiceSearch
                 value={searchQuery}
                 onValueChange={setSearchQuery}
                 onSelectPlace={handleSelectPlace}
                 onClear={handleClearSearch}
-                onUseMyLocation={handleUseMyLocation}
-                locatingUser={locatingUser}
-                geolocationError={geolocationError}
-                placeholder="Search in Bohol or tap map"
-                className="shadow-sm rounded-xl"
+                placeholder={HOME_SERVICE_COPY.searchPlaceholder}
               />
             </div>
           )}
@@ -376,179 +322,39 @@ export default function HomeServiceEstimate() {
             selectedCoords={selectedCoords}
             routeData={routeData}
             isAdjustingPin={isAdjustingPin}
+            locatingUser={locatingUser}
+            showPinHint={!pinHintDismissed}
             recenterNonce={recenterNonce}
             focusNonce={focusNonce}
-            onMapPick={handleMapPick}
+            onMapInteract={handleMapInteract}
+            onEnterAdjustPin={handleEnterAdjustPin}
+            onUseMyLocation={handleUseMyLocation}
+            onRecenterBohol={handleRecenterBohol}
             onConfirmAdjustPin={handleConfirmAdjustPin}
             onCancelAdjustPin={() => setIsAdjustingPin(false)}
           />
 
-          {/* Mobile Bottom Sheet */}
+          {/* Mobile Bottom Drawer + Riding Floating Controls */}
           {!isAdjustingPin && (
-            <div className="lg:hidden fixed inset-x-0 bottom-0 z-20 bg-light border-t border-border-default rounded-t-2xl shadow-bar-up pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <button
-                type="button"
-                aria-expanded={mobileSheetExpanded}
-                aria-label={
-                  mobileSheetExpanded
-                    ? "Collapse estimate details"
-                    : "Expand estimate details"
-                }
-                onClick={() => setMobileSheetExpanded((prev) => !prev)}
-                className="w-full pt-2.5 pb-1.5 flex flex-col items-center cursor-pointer"
-              >
-                <span className="h-1 w-9 rounded-full bg-border-hover" />
-              </button>
-
-              {mobileSheetExpanded ? (
-                <div className="px-4 pb-2 max-h-[68svh] overflow-y-auto">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold text-dark">
-                      Price estimate
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setMobileSheetExpanded(false)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-dark cursor-pointer"
-                    >
-                      <span>Hide</span>
-                      <LuChevronDown size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <HomeServiceEstimateCard
-                    selectedCoords={selectedCoords}
-                    selectedPlace={selectedPlace}
-                    routeData={routeData}
-                    loadingRoute={loadingRoute}
-                    loadingAddress={loadingAddress}
-                    outOfBoundsMessage={outOfBoundsMessage}
-                    routeError={routeError}
-                    onAdjustPin={handleEnterAdjustPin}
-                    onRecenterBohol={handleRecenterBohol}
-                    onRetryRoute={handleRetryRoute}
-                  />
-                </div>
-              ) : (
-                <div className="px-4 pb-1 space-y-2.5">
-                  {outOfBoundsMessage && (
-                    <div
-                      role="alert"
-                      className="rounded-lg bg-danger-subtle border border-danger-border px-3 py-2 flex items-center justify-between gap-2 text-xs text-danger"
-                    >
-                      <span className="truncate">{outOfBoundsMessage}</span>
-                      <button
-                        type="button"
-                        onClick={handleRecenterBohol}
-                        className="font-medium underline shrink-0 cursor-pointer"
-                      >
-                        Recenter
-                      </button>
-                    </div>
-                  )}
-
-                  {!selectedCoords ? (
-                    <div className="flex items-center justify-between gap-3 py-1">
-                      <button
-                        type="button"
-                        onClick={() => setMobileSheetExpanded(true)}
-                        className="min-w-0 text-left cursor-pointer"
-                      >
-                        <p className="text-sm font-semibold text-dark">
-                          Tap anywhere in Bohol
-                        </p>
-                        <p className="text-xs text-muted truncate mt-0.5">
-                          From ₱180 · See rate guide
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleEnterAdjustPin}
-                        className="btn-primary h-9 min-h-9 px-3.5 text-xs shrink-0"
-                      >
-                        <LuCrosshair size={14} aria-hidden="true" />
-                        <span>Set pin</span>
-                      </button>
-                    </div>
-                  ) : loadingRoute && !routeData ? (
-                    <div className="flex items-center justify-between gap-3 py-1.5">
-                      <div className="space-y-1.5 flex-1">
-                        <Skeleton className="h-5 w-20" />
-                        <Skeleton className="h-3.5 w-40" />
-                      </div>
-                      <Skeleton className="h-9 w-24 rounded-lg shrink-0" />
-                    </div>
-                  ) : routeData ? (
-                    <div className="flex items-center justify-between gap-3 py-1">
-                      <button
-                        type="button"
-                        onClick={() => setMobileSheetExpanded(true)}
-                        className="min-w-0 flex-1 text-left cursor-pointer"
-                      >
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-xl font-semibold tracking-tight text-dark tabular-nums">
-                            ₱{routeData.pricing.totalPhp}
-                          </span>
-                          <span className="text-xs text-muted tabular-nums">
-                            {routeData.source === "at_shop"
-                              ? "At shop"
-                              : `${routeData.pricing.distanceKm.toFixed(1)} km · ~${formatTravelDuration(routeData.durationSeconds)}`}
-                          </span>
-                        </div>
-                        <p className="text-xs text-secondary truncate mt-0.5 flex items-center gap-1">
-                          <span className="truncate">
-                            {selectedPlace?.primaryText ??
-                              (loadingAddress
-                                ? "Finding address…"
-                                : "Pinned location in Bohol")}
-                          </span>
-                          <LuChevronUp
-                            size={13}
-                            className="text-muted shrink-0"
-                            aria-hidden="true"
-                          />
-                        </p>
-                      </button>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={handleEnterAdjustPin}
-                          aria-label="Adjust pin"
-                          title="Adjust pin"
-                          className="btn-outline h-9 w-9 min-h-9 px-0"
-                        >
-                          <LuCrosshair size={15} aria-hidden="true" />
-                        </button>
-                        <a
-                          href={MESSENGER_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn-primary h-9 min-h-9 px-3.5 text-xs"
-                        >
-                          <span>DM</span>
-                          <LuExternalLink size={13} aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
-                  ) : routeError ? (
-                    <div className="flex items-center justify-between gap-3 py-1">
-                      <p className="text-xs text-danger truncate">
-                        {routeError}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleRetryRoute}
-                        className="btn-outline h-8 min-h-8 px-3 text-xs shrink-0"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-            </div>
+            <HomeServiceMobileDrawer
+              expanded={mobileSheetExpanded}
+              onExpandedChange={setMobileSheetExpanded}
+              selectedCoords={selectedCoords}
+              selectedPlace={selectedPlace}
+              routeData={routeData}
+              loadingRoute={loadingRoute}
+              loadingAddress={loadingAddress}
+              locatingUser={locatingUser}
+              outOfBoundsMessage={outOfBoundsMessage}
+              geolocationError={geolocationError}
+              routeError={routeError}
+              onEnterAdjustPin={handleEnterAdjustPin}
+              onUseMyLocation={handleUseMyLocation}
+              onRecenterBohol={handleRecenterBohol}
+              onClearPin={handleClearSearch}
+              onDismissGeolocationError={() => setGeolocationError(null)}
+              onRetryRoute={handleRetryRoute}
+            />
           )}
         </section>
       </main>

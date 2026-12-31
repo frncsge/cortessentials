@@ -13,6 +13,24 @@
   "triggers": {
     "crons": ["0 3 */5 * *"]
   },
+  "ratelimits": [
+    {
+      "name": "HOME_SERVICE_GEO_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    },
+    {
+      "name": "HOME_SERVICE_AUTOCOMPLETE_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
+  ],
   "routes": [
     { "pattern": "cortessentials.com", "custom_domain": true },
     { "pattern": "www.cortessentials.com", "custom_domain": true }

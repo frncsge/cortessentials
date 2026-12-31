@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { NavLink } from "../constants/navLinks";
 import { BOOKING_URL } from "../constants/links";
+import { EASE_OUT_EXPO } from "../constants/motion";
 import { handleSectionLinkClick } from "../utils/sectionNavigation";
 
 type NavbarProps = {
@@ -11,7 +12,71 @@ type NavbarProps = {
 
 const NAVBAR_HEIGHT_PX = 72;
 const MOBILE_MENU_ID = "mobile-nav-menu";
-const DROPDOWN_EASE = [0.22, 1, 0.36, 1] as const;
+const DESKTOP_NAV_MEDIA_QUERY = "(min-width: 768px)";
+const SCROLLSPY_VIEWPORT_RATIO = 0.28;
+const SCROLLSPY_MAX_OFFSET_PX = 220;
+const DROPDOWN_DURATION_S = 0.22;
+const SHADOW_FADE_DURATION_S = 0.2;
+const DROPDOWN_SHADOW_BLEED_CLIP = "inset(0 0 -48px 0)";
+
+function getSectionId(href: string): string | null {
+  return href.startsWith("#") ? href.slice(1) : null;
+}
+
+type NavItemLinkProps = {
+  link: NavLink;
+  pathname: string;
+  isCurrentRoute: boolean;
+  isActiveSection: boolean;
+  className: string;
+  onCloseMenu: () => void;
+  onSectionClick: (e: MouseEvent<HTMLAnchorElement>, href: string) => void;
+};
+
+function NavItemLink({
+  link,
+  pathname,
+  isCurrentRoute,
+  isActiveSection,
+  className,
+  onCloseMenu,
+  onSectionClick,
+}: NavItemLinkProps) {
+  if (isCurrentRoute) {
+    return (
+      <a
+        href={pathname}
+        aria-current="page"
+        onClick={(e) => {
+          e.preventDefault();
+          onCloseMenu();
+        }}
+        className={className}
+      >
+        {link.label}
+      </a>
+    );
+  }
+
+  if (pathname !== "/" && link.href.startsWith("#")) {
+    return (
+      <Link to={`/${link.href}`} onClick={onCloseMenu} className={className}>
+        {link.label}
+      </Link>
+    );
+  }
+
+  return (
+    <a
+      href={link.href}
+      aria-current={isActiveSection ? "location" : undefined}
+      onClick={(e) => onSectionClick(e, link.href)}
+      className={className}
+    >
+      {link.label}
+    </a>
+  );
+}
 
 function Navbar({ sectionLinks = [] }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState(false);
@@ -38,7 +103,7 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
       }
     };
 
-    const desktopMedia = window.matchMedia("(min-width: 768px)");
+    const desktopMedia = window.matchMedia(DESKTOP_NAV_MEDIA_QUERY);
     const handleViewportChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setOpenMenu(false);
@@ -55,9 +120,11 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
   }, [openMenu]);
 
   useEffect(() => {
+    if (pathname !== "/") return;
+
     const ids = sectionLinks
-      .filter((link) => link.href.startsWith("#"))
-      .map((link) => link.href.slice(1));
+      .map((link) => getSectionId(link.href))
+      .filter((id): id is string => id !== null);
 
     if (ids.length === 0) return;
 
@@ -65,7 +132,12 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
 
     const updateActiveSection = () => {
       frameId = 0;
-      const probeY = NAVBAR_HEIGHT_PX + Math.min(window.innerHeight * 0.28, 220);
+      const probeY =
+        NAVBAR_HEIGHT_PX +
+        Math.min(
+          window.innerHeight * SCROLLSPY_VIEWPORT_RATIO,
+          SCROLLSPY_MAX_OFFSET_PX,
+        );
       let currentId: string | null = null;
 
       for (const id of ids) {
@@ -96,11 +168,21 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
       window.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
     };
-  }, [sectionLinks]);
+  }, [pathname, sectionLinks]);
 
-  const handleHomeClick = () => {
+  const effectiveActiveSectionId = pathname === "/" ? activeSectionId : null;
+  const hasCurrentRoute = sectionLinks.some(
+    (link) => link.routePath !== undefined && pathname === link.routePath,
+  );
+  const hasActiveLink = effectiveActiveSectionId !== null || hasCurrentRoute;
+
+  const closeMenu = () => {
     document.body.style.overflow = "";
     setOpenMenu(false);
+  };
+
+  const handleHomeClick = () => {
+    closeMenu();
     if (pathname === "/") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -110,8 +192,7 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
     e: MouseEvent<HTMLAnchorElement>,
     href: string,
   ) => {
-    document.body.style.overflow = "";
-    setOpenMenu(false);
+    closeMenu();
     handleSectionLinkClick(e, href);
   };
 
@@ -121,11 +202,11 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
         <div
           aria-hidden="true"
           className="fixed inset-0 z-40 md:hidden"
-          onClick={() => setOpenMenu(false)}
+          onClick={closeMenu}
         />
       )}
 
-      <header className="sticky top-0 z-50 bg-light">
+      <header className="sticky top-0 z-50 bg-light shrink-0">
         <div className="relative z-20 bg-light">
           <nav
             aria-label="Primary"
@@ -142,26 +223,29 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
             <div className="hidden md:flex items-center gap-8">
               <ul className="flex gap-8 items-center">
                 {sectionLinks.map((link) => {
-                  const sectionId = link.href.startsWith("#")
-                    ? link.href.slice(1)
-                    : null;
-                  const isActive =
-                    sectionId !== null && activeSectionId === sectionId;
+                  const sectionId = getSectionId(link.href);
+                  const isCurrentRoute =
+                    link.routePath !== undefined && pathname === link.routePath;
+                  const isActiveSection =
+                    sectionId !== null &&
+                    effectiveActiveSectionId === sectionId;
+                  const isActive = isCurrentRoute || isActiveSection;
 
                   return (
                     <li key={link.id}>
-                      <a
-                        href={link.href}
-                        aria-current={isActive ? "location" : undefined}
-                        onClick={(e) => handleSectionLinkClick(e, link.href)}
+                      <NavItemLink
+                        link={link}
+                        pathname={pathname}
+                        isCurrentRoute={isCurrentRoute}
+                        isActiveSection={isActiveSection}
+                        onCloseMenu={closeMenu}
+                        onSectionClick={handleSectionLinkClick}
                         className={`text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-4 rounded-sm ${
                           isActive
                             ? "text-dark"
                             : "text-dark/50 hover:text-dark"
                         }`}
-                      >
-                        {link.label}
-                      </a>
+                      />
                     </li>
                   );
                 })}
@@ -211,7 +295,7 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
             <div
               key="mobile-nav-dropdown"
               className="md:hidden absolute inset-x-0 top-full z-10 pointer-events-none"
-              style={{ clipPath: "inset(0 0 -48px 0)" }}
+              style={{ clipPath: DROPDOWN_SHADOW_BLEED_CLIP }}
             >
               <motion.nav
                 id={MOBILE_MENU_ID}
@@ -222,7 +306,7 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
                 transition={
                   prefersReducedMotion
                     ? { duration: 0 }
-                    : { duration: 0.22, ease: DROPDOWN_EASE }
+                    : { duration: DROPDOWN_DURATION_S, ease: EASE_OUT_EXPO }
                 }
                 className="relative pointer-events-auto bg-light border-b border-border-default"
               >
@@ -234,34 +318,38 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
                   transition={
                     prefersReducedMotion
                       ? { duration: 0 }
-                      : { duration: 0.2, ease: "easeOut" }
+                      : { duration: SHADOW_FADE_DURATION_S, ease: "easeOut" }
                   }
                   className="pointer-events-none absolute inset-0 -z-10 shadow-bar-down"
                 />
 
                 <ul className="max-w-7xl mx-auto px-page pt-1 pb-6 flex flex-col">
                   {sectionLinks.map((link) => {
-                    const sectionId = link.href.startsWith("#")
-                      ? link.href.slice(1)
-                      : null;
-                    const isActive =
-                      sectionId !== null && activeSectionId === sectionId;
-                    const isMuted = activeSectionId !== null && !isActive;
+                    const sectionId = getSectionId(link.href);
+                    const isCurrentRoute =
+                      link.routePath !== undefined &&
+                      pathname === link.routePath;
+                    const isActiveSection =
+                      sectionId !== null &&
+                      effectiveActiveSectionId === sectionId;
+                    const isActive = isCurrentRoute || isActiveSection;
+                    const isMuted = hasActiveLink && !isActive;
 
                     return (
                       <li key={link.id}>
-                        <a
-                          href={link.href}
-                          aria-current={isActive ? "location" : undefined}
-                          onClick={(e) => handleMobileLinkClick(e, link.href)}
+                        <NavItemLink
+                          link={link}
+                          pathname={pathname}
+                          isCurrentRoute={isCurrentRoute}
+                          isActiveSection={isActiveSection}
+                          onCloseMenu={closeMenu}
+                          onSectionClick={handleMobileLinkClick}
                           className={`block py-3 text-base font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 rounded-sm ${
                             isMuted
                               ? "text-dark/50 hover:text-dark"
                               : "text-dark"
                           }`}
-                        >
-                          {link.label}
-                        </a>
+                        />
                       </li>
                     );
                   })}

@@ -1,20 +1,21 @@
+import type { ReactNode } from "react";
 import {
-  LuCircleAlert,
   LuClock,
-  LuCrosshair,
-  LuExternalLink,
   LuMapPin,
   LuRotateCcw,
   LuRoute,
+  LuX,
 } from "react-icons/lu";
 import {
-  HOME_SERVICE_PRICING,
+  FALLBACK_PIN_LABEL,
   SHOP_AREA_LABEL,
   formatTravelDuration,
   type HomeServiceRouteResponse,
   type LatLng,
 } from "../../shared/homeService";
-import { MESSENGER_URL } from "../constants/links";
+import { HOME_SERVICE_COPY } from "../constants/homeService";
+import InlineAlert from "./InlineAlert";
+import MessengerLink from "./MessengerLink";
 import { Skeleton } from "./Skeleton";
 
 export type SelectedPlaceInfo = {
@@ -24,6 +25,76 @@ export type SelectedPlaceInfo = {
   isFallback?: boolean;
 };
 
+type EstimateLocationAlertsProps = {
+  outOfBoundsMessage: string | null;
+  geolocationError: string | null;
+  onRecenterBohol: () => void;
+  onDismissGeolocationError: () => void;
+  floating?: boolean;
+  compact?: boolean;
+};
+
+export function EstimateLocationAlerts({
+  outOfBoundsMessage,
+  geolocationError,
+  onRecenterBohol,
+  onDismissGeolocationError,
+  floating = false,
+  compact = false,
+}: EstimateLocationAlertsProps) {
+  const textClass = compact ? "block truncate" : "";
+
+  return (
+    <>
+      {outOfBoundsMessage && (
+        <InlineAlert
+          floating={floating}
+          compact={compact}
+          showIcon={!compact}
+          action={
+            <button
+              type="button"
+              onClick={onRecenterBohol}
+              className="text-xs font-medium underline underline-offset-2 shrink-0 cursor-pointer hover:opacity-80"
+            >
+              Recenter
+            </button>
+          }
+        >
+          <p className={textClass}>{outOfBoundsMessage}</p>
+        </InlineAlert>
+      )}
+
+      {geolocationError && (
+        <InlineAlert
+          floating={floating}
+          compact={compact}
+          showIcon={!compact}
+          dismissLabel="Dismiss location error"
+          onDismiss={onDismissGeolocationError}
+        >
+          <p className={textClass}>{geolocationError}</p>
+        </InlineAlert>
+      )}
+    </>
+  );
+}
+
+export function EstimateEmptyPrompt() {
+  return (
+    <div className="flex items-start gap-2">
+      <LuMapPin
+        size={16}
+        className="text-muted shrink-0 mt-0.5"
+        aria-hidden="true"
+      />
+      <p className="text-sm text-secondary leading-snug">
+        {HOME_SERVICE_COPY.emptyPrompt}
+      </p>
+    </div>
+  );
+}
+
 type HomeServiceEstimateCardProps = {
   selectedCoords: LatLng | null;
   selectedPlace: SelectedPlaceInfo | null;
@@ -31,42 +102,57 @@ type HomeServiceEstimateCardProps = {
   loadingRoute: boolean;
   loadingAddress: boolean;
   outOfBoundsMessage: string | null;
+  geolocationError: string | null;
   routeError: string | null;
-  onAdjustPin: () => void;
+  onClearPin: () => void;
   onRecenterBohol: () => void;
+  onDismissGeolocationError: () => void;
   onRetryRoute: () => void;
+  variant?: "floating" | "bare";
 };
+
+type MetricTileProps = {
+  icon: ReactNode;
+  label: string;
+  value: string;
+};
+
+function MetricTile({ icon, label, value }: MetricTileProps) {
+  return (
+    <div className="rounded-xl bg-surface-subtle p-2 flex items-center gap-2">
+      {icon}
+      <div className="min-w-0">
+        <p className="text-[11px] text-muted leading-none">{label}</p>
+        <p className="text-sm font-semibold text-dark tabular-nums mt-1">
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function EstimateSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Calculating estimate">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
         <div className="space-y-2 flex-1 min-w-0">
-          <Skeleton className="h-4 w-44 max-w-full" />
-          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-4 w-40 max-w-full" />
+          <Skeleton className="h-3.5 w-28" />
         </div>
-        <Skeleton className="h-8 w-24 rounded-lg shrink-0" />
+        <Skeleton className="h-8 w-8 rounded-lg shrink-0" />
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Skeleton className="h-11 rounded-lg" />
-        <Skeleton className="h-11 rounded-lg" />
+        <Skeleton className="h-12 rounded-xl" />
+        <Skeleton className="h-12 rounded-xl" />
       </div>
 
-      <div className="space-y-2.5 pt-2 border-t border-border-subtle">
-        <div className="flex justify-between">
-          <Skeleton className="h-3.5 w-36" />
-          <Skeleton className="h-3.5 w-12" />
-        </div>
-        <div className="flex justify-between">
-          <Skeleton className="h-3.5 w-32" />
-          <Skeleton className="h-3.5 w-12" />
-        </div>
-        <div className="flex justify-between items-baseline pt-2 border-t border-border-subtle">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-7 w-20" />
-        </div>
+      <div className="flex justify-between items-baseline pt-4 border-t border-border-subtle">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-7 w-16" />
       </div>
+
+      <Skeleton className="h-10 w-full rounded-lg" />
     </div>
   );
 }
@@ -78,117 +164,61 @@ export default function HomeServiceEstimateCard({
   loadingRoute,
   loadingAddress,
   outOfBoundsMessage,
+  geolocationError,
   routeError,
-  onAdjustPin,
+  onClearPin,
   onRecenterBohol,
+  onDismissGeolocationError,
   onRetryRoute,
+  variant = "floating",
 }: HomeServiceEstimateCardProps) {
+  const isFloating = variant === "floating";
+  const cardSurfaceClass = isFloating ? "rounded-2xl map-surface p-4" : "";
+
+  const alertCardClass = isFloating
+    ? "rounded-2xl bg-danger-subtle border border-danger-border shadow-map-float p-4"
+    : "rounded-xl bg-danger-subtle border border-danger-border p-4";
+
   return (
-    <div className="space-y-4">
-      {outOfBoundsMessage && (
-        <div
-          role="alert"
-          className="rounded-xl bg-danger-subtle border border-danger-border px-3.5 py-3 flex items-start justify-between gap-3"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <LuCircleAlert
-              size={15}
-              className="text-danger shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <p className="text-xs leading-relaxed text-danger">
-              {outOfBoundsMessage}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onRecenterBohol}
-            className="text-xs font-medium text-danger underline underline-offset-2 shrink-0 cursor-pointer hover:opacity-80"
-          >
-            Recenter
-          </button>
-        </div>
-      )}
+    <div className="space-y-2">
+      <EstimateLocationAlerts
+        outOfBoundsMessage={outOfBoundsMessage}
+        geolocationError={geolocationError}
+        onRecenterBohol={onRecenterBohol}
+        onDismissGeolocationError={onDismissGeolocationError}
+        floating={isFloating}
+      />
 
       {!selectedCoords ? (
-        <div className="space-y-4">
-          <div className="rounded-xl bg-surface-subtle border border-border-subtle p-4 space-y-2.5">
-            <p className="text-sm font-medium text-dark">
-              Pin your location in Bohol
-            </p>
-            <p className="text-xs text-secondary leading-relaxed">
-              Search your barangay or landmark above, tap anywhere on the map,
-              or position the crosshair pin to get an instant home service
-              estimate from {SHOP_AREA_LABEL}.
-            </p>
-            <button
-              type="button"
-              onClick={onAdjustPin}
-              className="btn-outline h-8 min-h-8 px-3 text-xs mt-1"
-            >
-              <LuCrosshair size={14} aria-hidden="true" />
-              <span>Set pin on map</span>
-            </button>
-          </div>
-
-          <div className="rounded-xl border border-border-default p-4 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted">
-              Estimated rate guide
-            </p>
-            <dl className="divide-y divide-border-subtle text-sm">
-              <div className="py-2 flex items-center justify-between gap-3">
-                <dt className="text-secondary">
-                  Base (haircut + up to {HOME_SERVICE_PRICING.includedKm} km)
-                </dt>
-                <dd className="font-medium text-dark tabular-nums">
-                  ₱{HOME_SERVICE_PRICING.basePricePhp}
-                </dd>
-              </div>
-              <div className="py-2 flex items-center justify-between gap-3">
-                <dt className="text-secondary">Extra distance</dt>
-                <dd className="font-medium text-dark tabular-nums">
-                  +₱{HOME_SERVICE_PRICING.ratePerExtraKmPhp} / km
-                </dd>
-              </div>
-              <div className="pt-2 flex items-center justify-between gap-3">
-                <dt className="text-secondary">Coverage</dt>
-                <dd className="font-medium text-dark">Bohol (road-accessible)</dd>
-              </div>
-            </dl>
-            <p className="text-xs text-muted pt-1">
-              Totals are rounded to the nearest ₱
-              {HOME_SERVICE_PRICING.roundingIncrementPhp}.
-            </p>
-          </div>
+        <div className={cardSurfaceClass}>
+          <EstimateEmptyPrompt />
         </div>
       ) : loadingRoute && !routeData ? (
-        <div className="rounded-xl border border-border-default bg-light p-4">
+        <div className={cardSurfaceClass}>
           <EstimateSkeleton />
         </div>
       ) : routeError && !routeData ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-danger-border bg-danger-subtle p-4 space-y-3"
-        >
+        <div role="alert" className={`${alertCardClass} space-y-4`}>
           <p className="text-sm font-medium text-danger">{routeError}</p>
           <button
             type="button"
+            disabled={loadingRoute}
             onClick={onRetryRoute}
-            className="btn-outline h-8 min-h-8 px-3 text-xs"
+            className="btn-outline h-8 min-h-8 px-4 text-xs"
           >
-            <LuRotateCcw size={13} aria-hidden="true" />
+            <LuRotateCcw size={14} aria-hidden="true" />
             <span>Try again</span>
           </button>
         </div>
       ) : routeData ? (
         <div
-          className={`rounded-xl border border-border-default bg-light p-4 space-y-4 transition-opacity duration-150 ${
-            loadingRoute ? "opacity-60" : "opacity-100"
-          }`}
+          className={`${cardSurfaceClass} space-y-4 transition-opacity duration-150 ${
+            isFloating ? "max-h-[calc(100svh-14rem)] overflow-y-auto" : ""
+          } ${loadingRoute ? "opacity-60" : "opacity-100"}`}
         >
           {/* Selected Location Header */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0 flex-1">
               <LuMapPin
                 size={16}
                 className="text-dark shrink-0 mt-0.5"
@@ -196,17 +226,17 @@ export default function HomeServiceEstimateCard({
               />
               <div className="min-w-0 flex-1">
                 {loadingAddress && !selectedPlace ? (
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-4 w-36" />
-                    <Skeleton className="h-3 w-28" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-24" />
                   </div>
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-dark leading-snug break-words">
-                      {selectedPlace?.primaryText ?? "Pinned location in Bohol"}
+                      {selectedPlace?.primaryText ?? FALLBACK_PIN_LABEL}
                     </p>
                     {selectedPlace?.secondaryText && (
-                      <p className="text-xs text-muted mt-0.5 leading-snug break-words">
+                      <p className="text-xs text-muted mt-1 leading-snug break-words">
                         {selectedPlace.secondaryText}
                       </p>
                     )}
@@ -217,117 +247,91 @@ export default function HomeServiceEstimateCard({
 
             <button
               type="button"
-              onClick={onAdjustPin}
-              className="btn-outline h-8 min-h-8 px-2.5 text-xs shrink-0"
+              onClick={onClearPin}
+              aria-label="Clear pinned location"
+              title="Clear pin"
+              className="h-8 w-8 -mt-1 -mr-1 inline-flex items-center justify-center rounded-lg text-muted hover:text-dark hover:bg-hover-subtle active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark shrink-0 cursor-pointer transition"
             >
-              <LuCrosshair size={13} aria-hidden="true" />
-              <span>Adjust pin</span>
+              <LuX size={16} aria-hidden="true" />
             </button>
           </div>
 
           {/* Route Metrics */}
           {routeData.source === "at_shop" ? (
-            <div className="rounded-lg bg-surface-subtle px-3 py-2 text-xs text-secondary">
+            <div className="rounded-xl bg-surface-subtle px-4 py-2 text-xs text-secondary">
               Pinned at the shop location ({SHOP_AREA_LABEL}).
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg bg-surface-subtle px-3 py-2 flex items-center gap-2">
-                <LuRoute
-                  size={15}
-                  className="text-muted shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <p className="text-[11px] text-muted leading-none">Distance</p>
-                  <p className="text-sm font-semibold text-dark tabular-nums mt-1">
-                    {routeData.pricing.distanceKm.toFixed(1)} km
-                  </p>
-                </div>
-              </div>
-              <div className="rounded-lg bg-surface-subtle px-3 py-2 flex items-center gap-2">
-                <LuClock
-                  size={15}
-                  className="text-muted shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <p className="text-[11px] text-muted leading-none">
-                    Est. travel
-                  </p>
-                  <p className="text-sm font-semibold text-dark tabular-nums mt-1">
-                    ~{formatTravelDuration(routeData.durationSeconds)}
-                  </p>
-                </div>
-              </div>
+              <MetricTile
+                icon={
+                  <LuRoute
+                    size={16}
+                    className="text-muted shrink-0"
+                    aria-hidden="true"
+                  />
+                }
+                label="Distance"
+                value={`${routeData.pricing.distanceKm.toFixed(1)} km`}
+              />
+              <MetricTile
+                icon={
+                  <LuClock
+                    size={16}
+                    className="text-muted shrink-0"
+                    aria-hidden="true"
+                  />
+                }
+                label="Est. travel"
+                value={`~${formatTravelDuration(routeData.durationSeconds)}`}
+              />
             </div>
           )}
 
           {routeData.source === "haversine_fallback" && (
-            <div className="rounded-lg bg-warning-subtle border border-warning-border px-3 py-2 text-xs text-warning leading-relaxed">
-              Live road routing is temporarily unavailable — showing an
-              approximate distance estimate.
-            </div>
+            <InlineAlert tone="warning" compact>
+              {routeData.rateLimited
+                ? HOME_SERVICE_COPY.fallbackRateLimited
+                : HOME_SERVICE_COPY.fallbackRoutingUnavailable}
+            </InlineAlert>
           )}
 
           {routeError && (
-            <div className="rounded-lg bg-danger-subtle border border-danger-border px-3 py-2 flex items-center justify-between gap-2 text-xs text-danger">
+            <InlineAlert
+              compact
+              action={
+                <button
+                  type="button"
+                  disabled={loadingRoute}
+                  onClick={onRetryRoute}
+                  className="font-medium underline underline-offset-2 shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  Retry
+                </button>
+              }
+            >
               <span>{routeError}</span>
-              <button
-                type="button"
-                onClick={onRetryRoute}
-                className="font-medium underline underline-offset-2 shrink-0 cursor-pointer"
-              >
-                Retry
-              </button>
-            </div>
+            </InlineAlert>
           )}
 
-          {/* Itemized Price Breakdown */}
-          <dl className="border-t border-border-subtle pt-3 space-y-2 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-secondary">
-                Base (haircut + up to {routeData.pricing.includedKm} km)
-              </dt>
-              <dd className="font-medium text-dark tabular-nums">
-                ₱{routeData.pricing.basePricePhp}
-              </dd>
-            </div>
-
-            {routeData.pricing.extraKm > 0 && (
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-secondary">
-                  Extra distance ({routeData.pricing.extraKm.toFixed(1)} km × ₱
-                  {HOME_SERVICE_PRICING.ratePerExtraKmPhp})
-                </dt>
-                <dd className="font-medium text-dark tabular-nums">
-                  ₱{routeData.pricing.extraDistanceFeePhp}
-                </dd>
-              </div>
-            )}
-
-            <div className="border-t border-border-subtle pt-3 flex items-baseline justify-between gap-3">
-              <dt className="font-semibold text-dark">Estimated total</dt>
-              <dd className="text-2xl font-semibold tracking-tight text-dark tabular-nums">
-                ₱{routeData.pricing.totalPhp}
-              </dd>
-            </div>
-          </dl>
+          {/* Estimated Price */}
+          <div className="border-t border-border-subtle pt-4 flex items-baseline justify-between gap-2">
+            <span className="text-sm font-medium text-secondary">
+              Estimated price
+            </span>
+            <span className="text-2xl font-semibold tracking-tight text-dark tabular-nums">
+              ₱{routeData.pricing.totalPhp}
+            </span>
+          </div>
 
           <p className="text-xs text-muted leading-relaxed">
-            Rounded to nearest ₱{HOME_SERVICE_PRICING.roundingIncrementPhp}.
-            Final rate and availability are confirmed via DM.
+            {HOME_SERVICE_COPY.finalRateNote}
           </p>
 
-          <a
-            href={MESSENGER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary w-full h-10 min-h-10 text-sm"
-          >
-            <span>DM on Messenger</span>
-            <LuExternalLink size={14} aria-hidden="true" />
-          </a>
+          <MessengerLink
+            label="DM on Messenger"
+            className="w-full h-10 min-h-10 text-sm"
+          />
         </div>
       ) : null}
     </div>
