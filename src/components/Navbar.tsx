@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, type MouseEvent } from "react";
+import { useState, useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { NavLink } from "../constants/navLinks";
 import { BOOKING_URL } from "../constants/links";
 import { EASE_OUT_EXPO } from "../constants/motion";
+import { useScrollSpy } from "../hooks/useScrollSpy";
 import { handleSectionLinkClick } from "../utils/sectionNavigation";
 
 type NavbarProps = {
@@ -80,10 +81,24 @@ function NavItemLink({
 
 function Navbar({ sectionLinks = [] }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState(false);
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const { pathname } = useLocation();
+
+  const sectionIds = useMemo(
+    () =>
+      sectionLinks
+        .map((link) => getSectionId(link.href))
+        .filter((id): id is string => id !== null),
+    [sectionLinks],
+  );
+
+  const effectiveActiveSectionId = useScrollSpy(sectionIds, {
+    enabled: pathname === "/",
+    headerOffsetPx: NAVBAR_HEIGHT_PX,
+    viewportRatio: SCROLLSPY_VIEWPORT_RATIO,
+    maxOffsetPx: SCROLLSPY_MAX_OFFSET_PX,
+  });
 
   useEffect(() => {
     document.body.style.overflow = openMenu ? "hidden" : "";
@@ -119,58 +134,6 @@ function Navbar({ sectionLinks = [] }: NavbarProps) {
     };
   }, [openMenu]);
 
-  useEffect(() => {
-    if (pathname !== "/") return;
-
-    const ids = sectionLinks
-      .map((link) => getSectionId(link.href))
-      .filter((id): id is string => id !== null);
-
-    if (ids.length === 0) return;
-
-    let frameId = 0;
-
-    const updateActiveSection = () => {
-      frameId = 0;
-      const probeY =
-        NAVBAR_HEIGHT_PX +
-        Math.min(
-          window.innerHeight * SCROLLSPY_VIEWPORT_RATIO,
-          SCROLLSPY_MAX_OFFSET_PX,
-        );
-      let currentId: string | null = null;
-
-      for (const id of ids) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= probeY && rect.bottom > probeY) {
-          currentId = id;
-          break;
-        }
-      }
-
-      setActiveSectionId((prev) => (prev === currentId ? prev : currentId));
-    };
-
-    const scheduleUpdate = () => {
-      if (frameId === 0) {
-        frameId = requestAnimationFrame(updateActiveSection);
-      }
-    };
-
-    scheduleUpdate();
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate, { passive: true });
-
-    return () => {
-      cancelAnimationFrame(frameId);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-    };
-  }, [pathname, sectionLinks]);
-
-  const effectiveActiveSectionId = pathname === "/" ? activeSectionId : null;
   const hasCurrentRoute = sectionLinks.some(
     (link) => link.routePath !== undefined && pathname === link.routePath,
   );

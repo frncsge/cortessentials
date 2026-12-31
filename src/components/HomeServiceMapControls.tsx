@@ -1,4 +1,9 @@
-import { Fragment, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   LuCompass,
@@ -99,33 +104,34 @@ function DockToolButton({
   );
 }
 
-type MobileMapButtonProps = {
+export type MobileMapButtonProps = Omit<
+  ComponentPropsWithRef<"button">,
+  "children"
+> & {
   label: string;
-  onClick: () => void;
-  disabled?: boolean;
   size?: "md" | "lg";
-  className?: string;
   children: ReactNode;
 };
 
 export function MobileMapButton({
   label,
-  onClick,
-  disabled = false,
   size = "md",
+  type = "button",
+  title,
+  "aria-label": ariaLabel,
   className = "",
   children,
+  ...buttonProps
 }: MobileMapButtonProps) {
   const sizeClass = size === "lg" ? "h-12 w-12" : "h-10 w-10";
 
   return (
     <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={label}
-      aria-label={label}
+      type={type}
+      title={title ?? label}
+      aria-label={ariaLabel ?? label}
       className={`${ICON_BUTTON_BASE_CLASS} ${sizeClass} rounded-full map-surface hover:bg-dark hover:text-light hover:border-dark active:bg-dark-hover active:text-light active:scale-[0.96] disabled:hover:bg-light disabled:hover:text-dark disabled:hover:border-border-default motion-reduce:active:scale-100 ${className}`.trim()}
+      {...buttonProps}
     >
       {children}
     </button>

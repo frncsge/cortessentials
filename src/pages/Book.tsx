@@ -1,141 +1,98 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "../lib/supabase";
-import type { Service } from "../types/serviceType";
-import type { DateOverride, WeeklyHour } from "../types/scheduleType";
-import { useCalendar } from "../hooks/useCalendar";
-import {
-  addDays,
-  getMonthKey,
-  getMonthRange,
-  toDateString,
-} from "../utils/date";
-import { type BusyRange } from "../utils/time";
-import {
-  findFirstAvailableDate,
-  getAvailableSlotsForDate,
-  getMonthDisabledDates,
-  listCandidateOpenDates,
-  resolveDayHours,
-} from "../utils/availability";
-import BookingServiceStep from "../components/BookingServiceStep";
+import BookingConfirmation from "../components/BookingConfirmation";
 import BookingDateTimeStep from "../components/BookingDateTimeStep";
 import BookingDetailsStep, {
   type ClientDetailsFormValues,
   type ClientDetailsPayload,
 } from "../components/BookingDetailsStep";
-import BookingConfirmation from "../components/BookingConfirmation";
-import BookingSummary from "../components/BookingSummary";
+import BookingServiceStep from "../components/BookingServiceStep";
 import BookingStepper, {
   BookingHeaderProgressBar,
 } from "../components/BookingStepper";
+import BookingSummary from "../components/BookingSummary";
 import MobileBookingBar from "../components/MobileBookingBar";
+import { useBookingAvailability } from "../hooks/useBookingAvailability";
+import { useBookingSubmission } from "../hooks/useBookingSubmission";
+import { useCalendar } from "../hooks/useCalendar";
+import { getTurnstileSiteKey } from "../services/bookingService";
+import { formatCompactDate } from "../utils/date";
+import { formatDuration, formatTime } from "../utils/time";
 
-const AUTO_JUMP_HORIZON_DAYS = 89;
-const MAX_RANGE_RPC_SPAN_DAYS = 120;
-const FALLBACK_PROBE_LIMIT = 14;
-const FALLBACK_BATCH_SIZE = 5;
+type BookingStep = 1 | 2 | 3 | 4;
 
-type BusyRangeRow = {
-  busy_date: string;
-  start_time: string;
-  end_time: string;
+type StepProgressAction = {
+  nextStep: 2 | 3;
+  desktopCtaLabel: string;
+  mobileSubtitle: string;
+  disabled: boolean;
 };
 
-function isMissingRangeRpcError(
-  error: { code?: string; message?: string } | null,
-): boolean {
-  if (!error) return false;
-  if (error.code === "PGRST202" || error.code === "42883") return true;
-  const message = (error.message ?? "").toLowerCase();
-  return (
-    message.includes("get_busy_ranges_in_range") &&
-    (message.includes("function") || message.includes("schema cache"))
-  );
-}
+const EMPTY_CLIENT_DETAILS: ClientDetailsFormValues = {
+  name: "",
+  phone: "",
+  email: "",
+  notes: "",
+};
 
-function mergeBusyWindow(
-  prev: Map<string, BusyRange[]>,
-  startDate: string,
-  endDate: string,
-  rows: BusyRangeRow[],
-): Map<string, BusyRange[]> {
-  const next = new Map(prev);
-  for (let d = startDate; d <= endDate; d = addDays(d, 1)) {
-    next.set(d, []);
-  }
-  for (const row of rows) {
-    const existing = next.get(row.busy_date);
-    if (existing) {
-      existing.push({ start_time: row.start_time, end_time: row.end_time });
-    } else {
-      next.set(row.busy_date, [
-        { start_time: row.start_time, end_time: row.end_time },
-      ]);
-    }
-  }
-  return next;
-}
+const TURNSTILE_SITE_KEY = getTurnstileSiteKey();
 
-function mergeOverridesWindow(
-  prev: Map<string, DateOverride>,
-  startDate: string,
-  endDate: string,
-  rows: DateOverride[],
-): Map<string, DateOverride> {
-  const next = new Map(prev);
-  for (let d = startDate; d <= endDate; d = addDays(d, 1)) {
-    next.delete(d);
+function getStepProgressAction(
+  step: BookingStep,
+  {
+    serviceCount,
+    totalDuration,
+    selectedDate,
+    selectedTime,
+  }: {
+    serviceCount: number;
+    totalDuration: number;
+    selectedDate: string | null;
+    selectedTime: string | null;
+  },
+): StepProgressAction | null {
+  if (step === 1) {
+    return {
+      nextStep: 2,
+      desktopCtaLabel: "Continue to Date & Time →",
+      mobileSubtitle:
+        serviceCount > 0
+          ? `${serviceCount} ${serviceCount === 1 ? "service" : "services"} · ${formatDuration(totalDuration)}`
+          : "Select a service to continue",
+      disabled: serviceCount === 0,
+    };
   }
-  for (const row of rows) {
-    next.set(row.override_date, row);
+
+  if (step === 2) {
+    return {
+      nextStep: 3,
+      desktopCtaLabel: selectedTime
+        ? "Continue to Details →"
+        : "Select a time to continue",
+      mobileSubtitle:
+        selectedDate && selectedTime
+          ? `${formatCompactDate(selectedDate)} · ${formatTime(selectedTime)}`
+          : selectedDate
+            ? "Pick a time slot"
+            : "Pick a date & time",
+      disabled: !selectedDate || !selectedTime,
+    };
   }
-  return next;
-}
 
-function computeInitialFetchEnd(
-  todayStr: string,
-  maxAdvanceDays: number | null,
-): string {
-  const maxBookable =
-    maxAdvanceDays !== null ? addDays(todayStr, maxAdvanceDays) : null;
-  const horizonBase = addDays(todayStr, AUTO_JUMP_HORIZON_DAYS);
-  const [hYear, hMonth] = horizonBase.split("-").map(Number);
-  const monthEnd = toDateString(new Date(hYear, hMonth, 0));
-  const rpcLimit = addDays(todayStr, MAX_RANGE_RPC_SPAN_DAYS);
-  const defaultEnd = monthEnd <= rpcLimit ? monthEnd : rpcLimit;
-
-  if (maxBookable !== null && maxBookable < defaultEnd) {
-    return maxBookable;
-  }
-  return defaultEnd;
-}
-
-function collectMonthKeys(startDate: string, endDate: string): Set<string> {
-  const keys = new Set<string>();
-  const [startYear, startMonth] = startDate.split("-").map(Number);
-  const [endYear, endMonth] = endDate.split("-").map(Number);
-
-  let y = startYear;
-  let m = startMonth;
-  while (y < endYear || (y === endYear && m <= endMonth)) {
-    keys.add(`${y}-${String(m).padStart(2, "0")}`);
-    m += 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-  }
-  return keys;
+  return null;
 }
 
 export default function Book() {
-  const queryClient = useQueryClient();
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [services, setServices] = useState<Service[]>([]);
-  const [loadingServices, setLoadingServices] = useState(true);
+  const [step, setStep] = useState<BookingStep>(1);
+  const [previousStep, setPreviousStep] = useState<BookingStep>(1);
+  const [step2SyncNonce, setStep2SyncNonce] = useState(0);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [hasManualDateSelection, setHasManualDateSelection] = useState(false);
+  const [clientDetails, setClientDetails] =
+    useState<ClientDetailsFormValues>(EMPTY_CLIENT_DETAILS);
+  const [confirmedClientName, setConfirmedClientName] = useState("");
+  const [confirmedDate, setConfirmedDate] = useState<string | null>(null);
 
   const {
     currentMonth,
@@ -145,633 +102,85 @@ export default function Book() {
     jumpToDate,
   } = useCalendar();
 
-  const [weeklyHours, setWeeklyHours] = useState<WeeklyHour[]>([]);
-  const [maxAdvanceDays, setMaxAdvanceDays] = useState<number | null>(null);
-  const [overridesByDate, setOverridesByDate] = useState<
-    Map<string, DateOverride>
-  >(() => new Map());
-  const [busyByDate, setBusyByDate] = useState<Map<string, BusyRange[]>>(
-    () => new Map(),
-  );
-  const [loadedOverrideMonths, setLoadedOverrideMonths] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const [loadedBusyMonths, setLoadedBusyMonths] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const [todayStr] = useState(() => toDateString(new Date()));
-  const [horizonEndStr, setHorizonEndStr] = useState<string>(() =>
-    computeInitialFetchEnd(todayStr, null),
-  );
-  const [rangeRpcSupported, setRangeRpcSupported] = useState<boolean | null>(
-    null,
-  );
-
-  const [loadingInitialSchedule, setLoadingInitialSchedule] = useState(true);
-  const [loadingStep2Availability, setLoadingStep2Availability] =
-    useState(false);
-  const [loadingMonth, setLoadingMonth] = useState(false);
-  const [loadingSingleDaySlots, setLoadingSingleDaySlots] = useState(false);
-
-  const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-  const [clientDetails, setClientDetails] = useState<ClientDetailsFormValues>({
-    name: "",
-    phone: "",
-    email: "",
-    notes: "",
-  });
-  const [confirmedClientName, setConfirmedClientName] = useState("");
-  const [confirmedDate, setConfirmedDate] = useState<string | null>(null);
-
-  // Mutable refs for race-free async Step 2 synchronization & fallback tracking
-  const rangeRpcSupportedRef = useRef<boolean | null>(null);
-  const hasManualDateSelectionRef = useRef(false);
-  const prevStepRef = useRef<1 | 2 | 3 | 4>(1);
-  const pendingStep2SyncRef = useRef(false);
-  const selectedDateRef = useRef<string | null>(selectedDate);
-  const selectedTimeRef = useRef(selectedTime);
-  const busyByDateRef = useRef(busyByDate);
-  const overridesByDateRef = useRef(overridesByDate);
-
-  useEffect(() => {
-    selectedDateRef.current = selectedDate;
-    selectedTimeRef.current = selectedTime;
-    busyByDateRef.current = busyByDate;
-    overridesByDateRef.current = overridesByDate;
-  }, [selectedDate, selectedTime, busyByDate, overridesByDate]);
-
-  const maxBookableDate =
-    maxAdvanceDays !== null ? addDays(todayStr, maxAdvanceDays) : null;
-
-  const weeklyMap = useMemo(
-    () => new Map(weeklyHours.map((w) => [w.day_of_week, w])),
-    [weeklyHours],
-  );
-
-  const selectedServices = useMemo(
-    () => services.filter((s) => selectedServiceIds.includes(s.id)),
-    [services, selectedServiceIds],
-  );
-  const totalPrice = useMemo(
-    () => selectedServices.reduce((sum, s) => sum + s.price, 0),
-    [selectedServices],
-  );
-  const totalDuration = useMemo(
-    () => selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0),
-    [selectedServices],
-  );
-
-  const goToStep = (nextStep: 1 | 2 | 3 | 4) => {
-    setSubmitError(null);
-    prevStepRef.current = step;
-    if (nextStep === 2) {
-      pendingStep2SyncRef.current = true;
-    }
-    setStep(nextStep);
-    window.scrollTo({
-      top: 0,
-      left: 0,
-      behavior: nextStep === 4 ? "instant" : "smooth",
-    });
-  };
-
-  // Prefetch services, weekly hours, booking window, overrides, and range busy windows on mount
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchInitialData = async () => {
-      setLoadingServices(true);
-      setLoadingInitialSchedule(true);
-
-      const currentToday = toDateString(new Date());
-      const defaultFetchEnd = computeInitialFetchEnd(currentToday, null);
-
-      const [
-        servicesRes,
-        weeklyRes,
-        upcomingOverridesRes,
-        settingsRes,
-        rangeBusyRes,
-      ] = await Promise.all([
-        supabase
-          .from("services")
-          .select("*")
-          .eq("is_active", true)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("weekly_hours")
-          .select("*")
-          .order("day_of_week", { ascending: true }),
-        supabase
-          .from("date_overrides")
-          .select("*")
-          .gte("override_date", currentToday)
-          .lte("override_date", defaultFetchEnd),
-        supabase
-          .from("booking_settings")
-          .select("max_advance_days")
-          .eq("id", true)
-          .maybeSingle(),
-        supabase.rpc("get_busy_ranges_in_range", {
-          start_date: currentToday,
-          end_date: defaultFetchEnd,
-        }),
-      ]);
-
-      if (cancelled) return;
-
-      if (!servicesRes.error && servicesRes.data) {
-        setServices(servicesRes.data);
-      }
-
-      const loadedWeekly =
-        !weeklyRes.error && weeklyRes.data ? weeklyRes.data : [];
-      if (loadedWeekly.length > 0) {
-        setWeeklyHours(loadedWeekly);
-      }
-
-      const loadedMaxAdvanceDays =
-        !settingsRes.error && settingsRes.data
-          ? settingsRes.data.max_advance_days
-          : null;
-      setMaxAdvanceDays(loadedMaxAdvanceDays);
-
-      const effectiveHorizonEnd = computeInitialFetchEnd(
-        currentToday,
-        loadedMaxAdvanceDays,
-      );
-      setHorizonEndStr(effectiveHorizonEnd);
-
-      const upcomingOverrides =
-        !upcomingOverridesRes.error && upcomingOverridesRes.data
-          ? upcomingOverridesRes.data
-          : [];
-      const initialOverridesMap = mergeOverridesWindow(
-        new Map(),
-        currentToday,
-        effectiveHorizonEnd,
-        upcomingOverrides,
-      );
-      setOverridesByDate(initialOverridesMap);
-      overridesByDateRef.current = initialOverridesMap;
-
-      const coveredMonths = collectMonthKeys(currentToday, effectiveHorizonEnd);
-      setLoadedOverrideMonths(coveredMonths);
-
-      if (!rangeBusyRes.error && rangeBusyRes.data) {
-        rangeRpcSupportedRef.current = true;
-        setRangeRpcSupported(true);
-        const initialBusyMap = mergeBusyWindow(
-          new Map(),
-          currentToday,
-          effectiveHorizonEnd,
-          rangeBusyRes.data as BusyRangeRow[],
-        );
-        setBusyByDate(initialBusyMap);
-        busyByDateRef.current = initialBusyMap;
-        setLoadedBusyMonths(new Set(coveredMonths));
-      } else if (isMissingRangeRpcError(rangeBusyRes.error)) {
-        rangeRpcSupportedRef.current = false;
-        setRangeRpcSupported(false);
-      }
-
-      setLoadingServices(false);
-      setLoadingInitialSchedule(false);
-    };
-
-    fetchInitialData();
-
-    return () => {
-      cancelled = true;
-    };
+  const clearSelectedTime = useCallback(() => {
+    setSelectedTime(null);
   }, []);
 
-  // Fetch busy ranges for [startDate, endDate] via range RPC, or gracefully probe fallback via get_busy_ranges
-  const fetchOrProbeAvailability = useCallback(
-    async (
-      startDate: string,
-      endDate: string,
-      durationMinutes: number,
-      overrideMap: ReadonlyMap<string, DateOverride>,
-      currentMaxBookable: string | null,
-    ): Promise<Map<string, BusyRange[]> | null> => {
-      if (rangeRpcSupportedRef.current !== false) {
-        const { data, error } = await supabase.rpc("get_busy_ranges_in_range", {
-          start_date: startDate,
-          end_date: endDate,
-        });
-
-        if (!error && data) {
-          rangeRpcSupportedRef.current = true;
-          setRangeRpcSupported(true);
-          const merged = mergeBusyWindow(
-            busyByDateRef.current,
-            startDate,
-            endDate,
-            data as BusyRangeRow[],
-          );
-          busyByDateRef.current = merged;
-          setBusyByDate(merged);
-          setLoadedBusyMonths((prev) => {
-            const next = new Set(prev);
-            for (const key of collectMonthKeys(startDate, endDate)) {
-              next.add(key);
-            }
-            return next;
-          });
-          return merged;
-        }
-
-        if (!isMissingRangeRpcError(error)) {
-          return null;
-        }
-        rangeRpcSupportedRef.current = false;
-        setRangeRpcSupported(false);
-      }
-
-      // Pre-migration fallback: probe upcoming open dates in small batches using get_busy_ranges(target_date)
-      const candidates = listCandidateOpenDates({
-        startDate,
-        endDate,
-        durationMinutes,
-        weeklyMap,
-        overrideMap,
-        todayStr,
-        maxBookableDate: currentMaxBookable,
-        limit: FALLBACK_PROBE_LIMIT,
-      });
-
-      const merged = new Map(busyByDateRef.current);
-
-      for (let i = 0; i < candidates.length; i += FALLBACK_BATCH_SIZE) {
-        const batch = candidates.slice(i, i + FALLBACK_BATCH_SIZE);
-        const results = await Promise.all(
-          batch.map((dateStr) =>
-            supabase.rpc("get_busy_ranges", { target_date: dateStr }),
-          ),
-        );
-
-        let foundAvailableInBatch = false;
-        batch.forEach((dateStr, idx) => {
-          const res = results[idx];
-          const ranges =
-            !res.error && res.data ? (res.data as BusyRange[]) : [];
-          merged.set(dateStr, ranges);
-
-          if (!foundAvailableInBatch && durationMinutes > 0) {
-            const slots = getAvailableSlotsForDate({
-              dateStr,
-              durationMinutes,
-              weeklyMap,
-              overrideMap,
-              busyByDate: merged,
-              todayStr,
-              maxBookableDate: currentMaxBookable,
-            });
-            if (slots.length > 0) {
-              foundAvailableInBatch = true;
-            }
-          }
-        });
-
-        if (foundAvailableInBatch) break;
-      }
-
-      busyByDateRef.current = merged;
-      setBusyByDate(merged);
-      return merged;
-    },
-    [weeklyMap, todayStr],
-  );
-
-  // Sync Step 2 availability & auto-jump to earliest fitting date/month on Step 2 entry (never on < / > month browse)
-  useEffect(() => {
-    if (step !== 2 || loadingInitialSchedule || totalDuration <= 0) return;
-    if (!pendingStep2SyncRef.current) return;
-
-    const cameFromStep = prevStepRef.current;
-    pendingStep2SyncRef.current = false;
-
-    const pickOrJump = (
-      currentBusyMap: Map<string, BusyRange[]>,
-      currentOverrideMap: Map<string, DateOverride>,
-      isBackgroundRefresh: boolean,
-    ) => {
-      const activeDate = selectedDateRef.current;
-      const activeTime = selectedTimeRef.current;
-      const keepPreferred =
-        isBackgroundRefresh ||
-        cameFromStep === 3 ||
-        hasManualDateSelectionRef.current;
-
-      if (keepPreferred && activeDate) {
-        const currentSlots = getAvailableSlotsForDate({
-          dateStr: activeDate,
-          durationMinutes: totalDuration,
-          weeklyMap,
-          overrideMap: currentOverrideMap,
-          busyByDate: currentBusyMap,
-          todayStr,
-          maxBookableDate,
-        });
-
-        if (currentSlots.length > 0) {
-          if (!isBackgroundRefresh) {
-            jumpToDate(activeDate);
-          }
-          if (activeTime && !currentSlots.includes(activeTime)) {
-            setSelectedTime(null);
-          }
-          return;
-        }
-      }
-
-      const firstAvailable = findFirstAvailableDate({
-        startDate: todayStr,
-        endDate: horizonEndStr,
-        durationMinutes: totalDuration,
-        weeklyMap,
-        overrideMap: currentOverrideMap,
-        busyByDate: currentBusyMap,
-        todayStr,
-        maxBookableDate,
-      });
-
-      if (firstAvailable) {
-        jumpToDate(firstAvailable);
-        setSelectedTime(null);
-      } else {
-        setSelectedDate(null);
-        setSelectedTime(null);
-      }
-    };
-
-    const hadPrefetchedRange = rangeRpcSupportedRef.current === true;
-    if (hadPrefetchedRange) {
-      pickOrJump(busyByDateRef.current, overridesByDateRef.current, false);
-    }
-
-    let cancelled = false;
-    const syncAvailability = async () => {
-      if (!hadPrefetchedRange) {
-        setLoadingStep2Availability(true);
-      }
-
-      const freshBusy = await fetchOrProbeAvailability(
-        todayStr,
-        horizonEndStr,
-        totalDuration,
-        overridesByDateRef.current,
-        maxBookableDate,
-      );
-
-      if (cancelled) return;
-
-      if (freshBusy) {
-        pickOrJump(freshBusy, overridesByDateRef.current, hadPrefetchedRange);
-      }
-
-      if (!hadPrefetchedRange) {
-        setLoadingStep2Availability(false);
-      }
-    };
-
-    syncAvailability();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    step,
-    loadingInitialSchedule,
+  const {
+    services,
+    selectedServices,
+    totalPrice,
     totalDuration,
-    weeklyMap,
-    todayStr,
+    loadingServices,
     maxBookableDate,
-    horizonEndStr,
+    disabledDates,
+    selectedDayHours,
+    isSelectedDateOutOfWindow,
+    availableSlots,
+    loadingCalendar,
+    loadingSingleDaySlots,
+    noOpeningsAnywhere,
+    refreshDateBusyRanges,
+  } = useBookingAvailability({
+    step,
+    previousStep,
+    step2SyncNonce,
+    currentMonth,
+    selectedDate,
+    selectedTime,
+    selectedServiceIds,
+    hasManualDateSelection,
     jumpToDate,
     setSelectedDate,
-    fetchOrProbeAvailability,
-  ]);
+    onClearSelectedTime: clearSelectedTime,
+  });
 
-  // Lazily load overrides & busy ranges if the user navigates to a month outside the initial horizon
-  const visibleMonthKey = getMonthKey(currentMonth);
-  const needsOverridesForMonth = !loadedOverrideMonths.has(visibleMonthKey);
-  const needsRangeBusyForMonth =
-    rangeRpcSupported === true && !loadedBusyMonths.has(visibleMonthKey);
-
-  useEffect(() => {
-    if (step !== 2 || loadingInitialSchedule) return;
-    if (!needsOverridesForMonth && !needsRangeBusyForMonth) return;
-
-    let cancelled = false;
-    const { firstDay, lastDay } = getMonthRange(currentMonth);
-    const effectiveStart = firstDay < todayStr ? todayStr : firstDay;
-    const effectiveEnd =
-      maxBookableDate !== null && lastDay > maxBookableDate
-        ? maxBookableDate
-        : lastDay;
-
-    const loadMonth = async () => {
-      setLoadingMonth(true);
-
-      const tasks: Promise<void>[] = [];
-
-      if (needsOverridesForMonth) {
-        tasks.push(
-          (async () => {
-            const { data, error } = await supabase
-              .from("date_overrides")
-              .select("*")
-              .gte("override_date", firstDay)
-              .lte("override_date", lastDay);
-
-            if (!cancelled && !error && data) {
-              const merged = mergeOverridesWindow(
-                overridesByDateRef.current,
-                firstDay,
-                lastDay,
-                data,
-              );
-              overridesByDateRef.current = merged;
-              setOverridesByDate(merged);
-              setLoadedOverrideMonths((prev) => {
-                const next = new Set(prev);
-                next.add(visibleMonthKey);
-                return next;
-              });
-            }
-          })(),
-        );
-      }
-
-      if (needsRangeBusyForMonth && effectiveStart <= effectiveEnd) {
-        tasks.push(
-          (async () => {
-            const { data, error } = await supabase.rpc(
-              "get_busy_ranges_in_range",
-              {
-                start_date: effectiveStart,
-                end_date: effectiveEnd,
-              },
-            );
-
-            if (!cancelled && !error && data) {
-              const merged = mergeBusyWindow(
-                busyByDateRef.current,
-                effectiveStart,
-                effectiveEnd,
-                data as BusyRangeRow[],
-              );
-              busyByDateRef.current = merged;
-              setBusyByDate(merged);
-              setLoadedBusyMonths((prev) => {
-                const next = new Set(prev);
-                next.add(visibleMonthKey);
-                return next;
-              });
-            }
-          })(),
-        );
-      }
-
-      await Promise.all(tasks);
-      if (!cancelled) {
-        setLoadingMonth(false);
-      }
-    };
-
-    loadMonth();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    step,
-    loadingInitialSchedule,
-    currentMonth,
-    visibleMonthKey,
-    needsOverridesForMonth,
-    needsRangeBusyForMonth,
-    todayStr,
-    maxBookableDate,
-  ]);
-
-  // Only past, out-of-window, and closed dates are disabled; open-but-full dates stay clickable
-  const year = currentMonth.getFullYear();
-  const month = currentMonth.getMonth();
-
-  const disabledDates = useMemo(
-    () =>
-      getMonthDisabledDates({
-        year,
-        month,
-        weeklyMap,
-        overrideMap: overridesByDate,
-        todayStr,
-        maxBookableDate,
-      }),
-    [year, month, weeklyMap, overridesByDate, todayStr, maxBookableDate],
+  const handleSlotConflict = useCallback(
+    async (conflictDate: string) => {
+      await refreshDateBusyRanges(conflictDate);
+      setSelectedTime(null);
+    },
+    [refreshDateBusyRanges],
   );
 
-  // In pre-migration fallback mode, fetch busy ranges on demand when clicking an uncached date
-  useEffect(() => {
-    if (step !== 2 || !selectedDate) return;
-    if (busyByDate.has(selectedDate)) return;
-    if (rangeRpcSupported === true) return;
+  const handleBookingSuccess = useCallback(
+    (clientName: string, bookedDate: string) => {
+      setConfirmedClientName(clientName);
+      setConfirmedDate(bookedDate);
+      setPreviousStep(3);
+      setStep(4);
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    },
+    [],
+  );
 
-    let cancelled = false;
-    const fetchSingleDay = async () => {
-      setLoadingSingleDaySlots(true);
-      const { data, error } = await supabase.rpc("get_busy_ranges", {
-        target_date: selectedDate,
+  const {
+    submitting,
+    submitError,
+    turnstileResetKey,
+    clearSubmitError,
+    submitBooking,
+  } = useBookingSubmission({
+    onSlotConflict: handleSlotConflict,
+    onSuccess: handleBookingSuccess,
+  });
+
+  const goToStep = useCallback(
+    (nextStep: BookingStep) => {
+      clearSubmitError();
+      setPreviousStep(step);
+      setStep(nextStep);
+      if (nextStep === 2) {
+        setStep2SyncNonce((prev) => prev + 1);
+      }
+      window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: nextStep === 4 ? "instant" : "smooth",
       });
-
-      if (cancelled) return;
-
-      const ranges = !error && data ? (data as BusyRange[]) : [];
-      const merged = new Map(busyByDateRef.current);
-      merged.set(selectedDate, ranges);
-      busyByDateRef.current = merged;
-      setBusyByDate(merged);
-      setLoadingSingleDaySlots(false);
-    };
-
-    fetchSingleDay();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [step, selectedDate, busyByDate, rangeRpcSupported]);
-
-  // Compute slots and status for the active date
-  const selectedDayHours = useMemo(() => {
-    if (!selectedDate) {
-      return { isClosed: false, openTime: null, closeTime: null };
-    }
-    return resolveDayHours(selectedDate, weeklyMap, overridesByDate);
-  }, [selectedDate, weeklyMap, overridesByDate]);
-
-  const isSelectedDateOutOfWindow =
-    selectedDate !== null &&
-    maxBookableDate !== null &&
-    selectedDate > maxBookableDate;
-
-  const availableSlots = useMemo(() => {
-    if (!selectedDate) return [];
-    return getAvailableSlotsForDate({
-      dateStr: selectedDate,
-      durationMinutes: totalDuration,
-      weeklyMap,
-      overrideMap: overridesByDate,
-      busyByDate,
-      todayStr,
-      maxBookableDate,
-    });
-  }, [
-    selectedDate,
-    totalDuration,
-    weeklyMap,
-    overridesByDate,
-    busyByDate,
-    todayStr,
-    maxBookableDate,
-  ]);
-
-  const earliestAvailableInHorizon = useMemo(() => {
-    if (loadingInitialSchedule || totalDuration <= 0) return null;
-    return findFirstAvailableDate({
-      startDate: todayStr,
-      endDate: horizonEndStr,
-      durationMinutes: totalDuration,
-      weeklyMap,
-      overrideMap: overridesByDate,
-      busyByDate,
-      todayStr,
-      maxBookableDate,
-    });
-  }, [
-    loadingInitialSchedule,
-    totalDuration,
-    todayStr,
-    horizonEndStr,
-    weeklyMap,
-    overridesByDate,
-    busyByDate,
-    maxBookableDate,
-  ]);
-
-  const loadingCalendar =
-    loadingInitialSchedule || loadingStep2Availability || loadingMonth;
-  const noOpeningsAnywhere =
-    !loadingCalendar &&
-    !loadingSingleDaySlots &&
-    totalDuration > 0 &&
-    earliestAvailableInHorizon === null;
+    },
+    [clearSubmitError, step],
+  );
 
   const handleToggleService = (id: string) => {
     setSelectedServiceIds((prev) =>
@@ -781,7 +190,7 @@ export default function Book() {
   };
 
   const handleSelectDate = (date: string) => {
-    hasManualDateSelectionRef.current = true;
+    setHasManualDateSelection(true);
     setSelectedDate(date);
     setSelectedTime(null);
   };
@@ -792,87 +201,38 @@ export default function Book() {
   ) => {
     if (!selectedTime || !selectedDate || selectedServices.length === 0) return;
 
-    setSubmitting(true);
-    setSubmitError(null);
-
-    try {
-      const response = await fetch("/api/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          turnstileToken,
-          booking_date: selectedDate,
-          start_time: selectedTime,
-          service_ids: selectedServices.map((s) => s.id),
-          client_name: details.client_name,
-          client_phone: details.client_phone,
-          client_email: details.client_email,
-          notes: details.notes,
-        }),
-      });
-
-      const result = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-
-      if (!response.ok) {
-        const message =
-          result.error ||
-          "Something went wrong while saving your booking. Please try again.";
-
-        // Refresh busy ranges for the conflicted date if the slot became unavailable
-        if (
-          message.includes("just booked") ||
-          message.includes("unavailable")
-        ) {
-          const { data: latestBusy } = await supabase.rpc("get_busy_ranges", {
-            target_date: selectedDate,
-          });
-          if (latestBusy) {
-            const merged = new Map(busyByDateRef.current);
-            merged.set(selectedDate, latestBusy as BusyRange[]);
-            busyByDateRef.current = merged;
-            setBusyByDate(merged);
-          }
-          setSelectedTime(null);
-        }
-
-        setTurnstileResetKey((prev) => prev + 1);
-        setSubmitError(message);
-        return;
-      }
-
-      queryClient.invalidateQueries({ queryKey: ["admin", "bookings"] });
-      setConfirmedClientName(details.client_name);
-      setConfirmedDate(selectedDate);
-      goToStep(4);
-    } catch {
-      setTurnstileResetKey((prev) => prev + 1);
-      setSubmitError(
-        "Network error. Please check your connection and try again.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    await submitBooking({
+      bookingDate: selectedDate,
+      startTime: selectedTime,
+      serviceIds: selectedServices.map((s) => s.id),
+      details,
+      turnstileToken,
+    });
   };
 
   const handleBookAnother = () => {
     setSelectedServiceIds([]);
     setSelectedDate(null);
     setSelectedTime(null);
-    hasManualDateSelectionRef.current = false;
-    setClientDetails({ name: "", phone: "", email: "", notes: "" });
+    setHasManualDateSelection(false);
+    setClientDetails(EMPTY_CLIENT_DETAILS);
     setConfirmedClientName("");
     setConfirmedDate(null);
     goToStep(1);
   };
 
   const finalConfirmedDate = confirmedDate ?? selectedDate;
+  const progressAction = getStepProgressAction(step, {
+    serviceCount: selectedServices.length,
+    totalDuration,
+    selectedDate,
+    selectedTime,
+  });
 
   return (
     <div
       className={`min-h-svh bg-canvas ${
-        step === 1 || step === 2 ? "pb-28 lg:pb-12" : "pb-12"
+        progressAction ? "pb-28 lg:pb-12" : "pb-12"
       }`}
     >
       {/* Top Bar */}
@@ -946,6 +306,7 @@ export default function Book() {
                   totalPrice={totalPrice}
                   submitting={submitting}
                   submitError={submitError}
+                  turnstileSiteKey={TURNSTILE_SITE_KEY}
                   turnstileResetKey={turnstileResetKey}
                   onSubmit={handleConfirmBooking}
                   onBack={() => goToStep(2)}
@@ -960,20 +321,17 @@ export default function Book() {
                 selectedServices={selectedServices}
                 selectedDate={step >= 2 ? selectedDate : null}
                 selectedTime={step >= 2 ? selectedTime : null}
-                ctaLabel={
-                  step === 1
-                    ? "Continue to Date & Time →"
-                    : step === 2
-                      ? selectedTime
-                        ? "Continue to Details →"
-                        : "Select a time to continue"
-                      : undefined
-                }
-                onCtaClick={() => goToStep(step === 1 ? 2 : 3)}
-                ctaDisabled={
-                  step === 1
-                    ? selectedServices.length === 0
-                    : !selectedDate || !selectedTime
+                footer={
+                  progressAction && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(progressAction.nextStep)}
+                      disabled={progressAction.disabled}
+                      className="btn-primary w-full text-xs sm:text-sm"
+                    >
+                      {progressAction.desktopCtaLabel}
+                    </button>
+                  )
                 }
               />
             </aside>
@@ -982,20 +340,12 @@ export default function Book() {
       </main>
 
       {/* Mobile Sticky Bottom Bar */}
-      {(step === 1 || step === 2) && (
+      {progressAction && (
         <MobileBookingBar
-          step={step}
-          totalPrice={totalPrice}
-          totalDuration={totalDuration}
-          serviceCount={selectedServices.length}
-          selectedDate={step === 2 ? selectedDate : null}
-          selectedTime={step === 2 ? selectedTime : null}
-          disabled={
-            step === 1
-              ? selectedServices.length === 0
-              : !selectedDate || !selectedTime
-          }
-          onContinue={() => goToStep(step === 1 ? 2 : 3)}
+          priceLabel={selectedServices.length > 0 ? `₱${totalPrice}` : "—"}
+          subtitle={progressAction.mobileSubtitle}
+          disabled={progressAction.disabled}
+          onContinue={() => goToStep(progressAction.nextStep)}
         />
       )}
     </div>

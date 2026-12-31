@@ -1,20 +1,26 @@
 import type { MouseEvent } from "react";
 
-export const SCRAMBLE_REPLAY_EVENT = "cortessentials:scramble-price";
+export const SECTION_NAVIGATE_EVENT = "cortessentials:section-navigate";
+
+export type SectionNavigateEventDetail = {
+  sectionId: string;
+};
 
 export function handleSectionLinkClick(
   e: MouseEvent<HTMLAnchorElement>,
   href: string,
 ) {
   if (!href.startsWith("#")) return;
-  const targetId = href.slice(1);
+  const sectionId = href.slice(1);
 
-  if (targetId === "home-service") {
-    window.dispatchEvent(new CustomEvent(SCRAMBLE_REPLAY_EVENT));
-  }
+  window.dispatchEvent(
+    new CustomEvent<SectionNavigateEventDetail>(SECTION_NAVIGATE_EVENT, {
+      detail: { sectionId },
+    }),
+  );
 
   if (window.location.hash === href) {
     e.preventDefault();
-    document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
   }
 }

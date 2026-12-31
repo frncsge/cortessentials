@@ -1,12 +1,17 @@
-type SkeletonProps = {
-  className?: string;
-};
+import type { ComponentPropsWithRef } from "react";
 
-export function Skeleton({ className = "" }: SkeletonProps) {
+export type SkeletonProps = ComponentPropsWithRef<"span">;
+
+export function Skeleton({
+  className = "",
+  "aria-hidden": ariaHidden = true,
+  ...spanProps
+}: SkeletonProps) {
   return (
     <span
-      aria-hidden="true"
-      className={`block rounded-md skeleton-shimmer ${className}`}
+      aria-hidden={ariaHidden}
+      className={`block rounded-md skeleton-shimmer ${className}`.trim()}
+      {...spanProps}
     />
   );
 }

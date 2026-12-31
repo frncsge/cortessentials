@@ -1,46 +1,29 @@
 import { useRef, useState } from "react";
-import type { Service } from "../types/serviceType";
+import type { BookableServiceSummary } from "../types/serviceType";
 import {
-  normalizePhilippinePhone,
-  validateEmail,
-  validatePhilippinePhone,
+  validateBookingDetails,
+  type BookingDetailsField,
+  type BookingDetailsFieldErrors,
+  type ClientDetailsFormValues,
+  type ClientDetailsPayload,
 } from "../utils/validation";
 import BookingStepHeader from "./BookingStepHeader";
 import CollapsibleBookingSummary from "./CollapsibleBookingSummary";
 import { FormInput, FormTextarea } from "./FormField";
 import TurnstileWidget from "./TurnstileWidget";
 
-const TURNSTILE_SITE_KEY =
-  import.meta.env.DEV && import.meta.env.VITE_SKIP_TURNSTILE === "true"
-    ? ""
-    : (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "");
-
-type ValidatedField = "name" | "phone" | "email";
-type FieldErrors = Partial<Record<ValidatedField, string>>;
-
-export type ClientDetailsFormValues = {
-  name: string;
-  phone: string;
-  email: string;
-  notes: string;
-};
-
-export type ClientDetailsPayload = {
-  client_name: string;
-  client_phone: string;
-  client_email: string;
-  notes: string | null;
-};
+export type { ClientDetailsFormValues, ClientDetailsPayload };
 
 type BookingDetailsStepProps = {
   values: ClientDetailsFormValues;
   onChange: (values: ClientDetailsFormValues) => void;
-  selectedServices: Service[];
+  selectedServices: BookableServiceSummary[];
   selectedDate: string;
   selectedTime: string;
   totalPrice: number;
   submitting: boolean;
   submitError: string | null;
+  turnstileSiteKey: string;
   turnstileResetKey: number;
   onSubmit: (
     details: ClientDetailsPayload,
@@ -58,11 +41,12 @@ export default function BookingDetailsStep({
   totalPrice,
   submitting,
   submitError,
+  turnstileSiteKey,
   turnstileResetKey,
   onSubmit,
   onBack,
 }: BookingDetailsStepProps) {
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<BookingDetailsFieldErrors>({});
   const [shakeKey, setShakeKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -70,6 +54,15 @@ export default function BookingDetailsStep({
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+
+  const focusField = (field: BookingDetailsField) => {
+    const fieldRefs = {
+      name: nameRef,
+      phone: phoneRef,
+      email: emailRef,
+    } as const;
+    fieldRefs[field].current?.focus();
+  };
 
   const handleFieldChange = (
     field: keyof ClientDetailsFormValues,
@@ -88,67 +81,23 @@ export default function BookingDetailsStep({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const trimmedName = values.name.trim();
-    const trimmedEmail = values.email.trim();
-    const nextErrors: FieldErrors = {};
-
-    if (!trimmedName) {
-      nextErrors.name = "Please enter your full name.";
-    } else if (trimmedName.length > 120) {
-      nextErrors.name = "Name must be 120 characters or less.";
-    }
-
-    const phoneError = validatePhilippinePhone(values.phone);
-    if (phoneError) {
-      nextErrors.phone = phoneError;
-    }
-
-    const emailError = validateEmail(trimmedEmail);
-    if (emailError) {
-      nextErrors.email = emailError;
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
+    const validation = validateBookingDetails(values);
+    if (!validation.ok) {
+      setFieldErrors(validation.errors);
       setShakeKey((prev) => prev + 1);
       setError(null);
-
-      if (nextErrors.name) {
-        nameRef.current?.focus();
-      } else if (nextErrors.phone) {
-        phoneRef.current?.focus();
-      } else if (nextErrors.email) {
-        emailRef.current?.focus();
-      }
+      focusField(validation.firstInvalidField);
       return;
     }
 
-    const normalizedPhone = normalizePhilippinePhone(values.phone);
-    if (!normalizedPhone) {
-      setFieldErrors({
-        phone: "Enter a valid PH mobile number (09XXXXXXXXX or +639XXXXXXXXX).",
-      });
-      setShakeKey((prev) => prev + 1);
-      phoneRef.current?.focus();
-      return;
-    }
-
-    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+    if (turnstileSiteKey && !turnstileToken) {
       setError("Please complete the verification check first.");
       return;
     }
 
     setFieldErrors({});
     setError(null);
-    await onSubmit(
-      {
-        client_name: trimmedName,
-        client_phone: normalizedPhone,
-        client_email: trimmedEmail,
-        notes: values.notes.trim() || null,
-      },
-      turnstileToken,
-    );
+    await onSubmit(validation.payload, turnstileToken);
   };
 
   const displayError = error || submitError;
@@ -230,7 +179,7 @@ export default function BookingDetailsStep({
         />
 
         <TurnstileWidget
-          siteKey={TURNSTILE_SITE_KEY}
+          siteKey={turnstileSiteKey}
           resetKey={turnstileResetKey}
           onVerify={(token) => {
             setTurnstileToken(token);
@@ -247,7 +196,7 @@ export default function BookingDetailsStep({
 
         <button
           type="submit"
-          disabled={submitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
+          disabled={submitting || (Boolean(turnstileSiteKey) && !turnstileToken)}
           className="btn-primary w-full text-sm tabular-nums transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {submitting

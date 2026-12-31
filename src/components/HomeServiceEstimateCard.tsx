@@ -11,19 +11,21 @@ import {
   SHOP_AREA_LABEL,
   formatTravelDuration,
   type HomeServiceRouteResponse,
-  type LatLng,
 } from "../../shared/homeService";
 import { HOME_SERVICE_COPY } from "../constants/homeService";
 import InlineAlert from "./InlineAlert";
 import MessengerLink from "./MessengerLink";
 import { Skeleton } from "./Skeleton";
 
-export type SelectedPlaceInfo = {
+export type EstimatePlaceSummary = {
   primaryText: string;
-  secondaryText: string;
-  formatted: string;
-  isFallback?: boolean;
+  secondaryText?: string;
 };
+
+export type EstimateRouteSummary = Pick<
+  HomeServiceRouteResponse,
+  "source" | "durationSeconds" | "rateLimited" | "pricing"
+>;
 
 type EstimateLocationAlertsProps = {
   outOfBoundsMessage: string | null;
@@ -96,9 +98,9 @@ export function EstimateEmptyPrompt() {
 }
 
 type HomeServiceEstimateCardProps = {
-  selectedCoords: LatLng | null;
-  selectedPlace: SelectedPlaceInfo | null;
-  routeData: HomeServiceRouteResponse | null;
+  hasSelection: boolean;
+  selectedPlace: EstimatePlaceSummary | null;
+  routeSummary: EstimateRouteSummary | null;
   loadingRoute: boolean;
   loadingAddress: boolean;
   outOfBoundsMessage: string | null;
@@ -158,9 +160,9 @@ function EstimateSkeleton() {
 }
 
 export default function HomeServiceEstimateCard({
-  selectedCoords,
+  hasSelection,
   selectedPlace,
-  routeData,
+  routeSummary,
   loadingRoute,
   loadingAddress,
   outOfBoundsMessage,
@@ -175,10 +177,6 @@ export default function HomeServiceEstimateCard({
   const isFloating = variant === "floating";
   const cardSurfaceClass = isFloating ? "rounded-2xl map-surface p-4" : "";
 
-  const alertCardClass = isFloating
-    ? "rounded-2xl bg-danger-subtle border border-danger-border shadow-map-float p-4"
-    : "rounded-xl bg-danger-subtle border border-danger-border p-4";
-
   return (
     <div className="space-y-2">
       <EstimateLocationAlerts
@@ -189,28 +187,30 @@ export default function HomeServiceEstimateCard({
         floating={isFloating}
       />
 
-      {!selectedCoords ? (
+      {!hasSelection ? (
         <div className={cardSurfaceClass}>
           <EstimateEmptyPrompt />
         </div>
-      ) : loadingRoute && !routeData ? (
+      ) : loadingRoute && !routeSummary ? (
         <div className={cardSurfaceClass}>
           <EstimateSkeleton />
         </div>
-      ) : routeError && !routeData ? (
-        <div role="alert" className={`${alertCardClass} space-y-4`}>
-          <p className="text-sm font-medium text-danger">{routeError}</p>
-          <button
-            type="button"
-            disabled={loadingRoute}
-            onClick={onRetryRoute}
-            className="btn-outline h-8 min-h-8 px-4 text-xs"
-          >
-            <LuRotateCcw size={14} aria-hidden="true" />
-            <span>Try again</span>
-          </button>
-        </div>
-      ) : routeData ? (
+      ) : routeError && !routeSummary ? (
+        <InlineAlert floating={isFloating}>
+          <div className="space-y-4">
+            <p className="text-sm font-medium text-danger">{routeError}</p>
+            <button
+              type="button"
+              disabled={loadingRoute}
+              onClick={onRetryRoute}
+              className="btn-outline h-8 min-h-8 px-4 text-xs"
+            >
+              <LuRotateCcw size={14} aria-hidden="true" />
+              <span>Try again</span>
+            </button>
+          </div>
+        </InlineAlert>
+      ) : routeSummary ? (
         <div
           className={`${cardSurfaceClass} space-y-4 transition-opacity duration-150 ${
             isFloating ? "max-h-[calc(100svh-14rem)] overflow-y-auto" : ""
@@ -257,7 +257,7 @@ export default function HomeServiceEstimateCard({
           </div>
 
           {/* Route Metrics */}
-          {routeData.source === "at_shop" ? (
+          {routeSummary.source === "at_shop" ? (
             <div className="rounded-xl bg-surface-subtle px-4 py-2 text-xs text-secondary">
               Pinned at the shop location ({SHOP_AREA_LABEL}).
             </div>
@@ -272,7 +272,7 @@ export default function HomeServiceEstimateCard({
                   />
                 }
                 label="Distance"
-                value={`${routeData.pricing.distanceKm.toFixed(1)} km`}
+                value={`${routeSummary.pricing.distanceKm.toFixed(1)} km`}
               />
               <MetricTile
                 icon={
@@ -283,14 +283,14 @@ export default function HomeServiceEstimateCard({
                   />
                 }
                 label="Est. travel"
-                value={`~${formatTravelDuration(routeData.durationSeconds)}`}
+                value={`~${formatTravelDuration(routeSummary.durationSeconds)}`}
               />
             </div>
           )}
 
-          {routeData.source === "haversine_fallback" && (
+          {routeSummary.source === "haversine_fallback" && (
             <InlineAlert tone="warning" compact>
-              {routeData.rateLimited
+              {routeSummary.rateLimited
                 ? HOME_SERVICE_COPY.fallbackRateLimited
                 : HOME_SERVICE_COPY.fallbackRoutingUnavailable}
             </InlineAlert>
@@ -320,7 +320,7 @@ export default function HomeServiceEstimateCard({
               Estimated price
             </span>
             <span className="text-2xl font-semibold tracking-tight text-dark tabular-nums">
-              ₱{routeData.pricing.totalPhp}
+              ₱{routeSummary.pricing.totalPhp}
             </span>
           </div>
 

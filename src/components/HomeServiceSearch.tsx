@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -12,16 +11,13 @@ import {
   LuSearch,
   LuX,
 } from "react-icons/lu";
-import {
-  HOME_SERVICE_API,
-  type HomeServiceAutocompleteResponse,
-  type HomeServicePlaceSuggestion,
-} from "../../shared/homeService";
+import type { HomeServicePlaceSuggestion } from "../../shared/homeService";
 import {
   HOME_SERVICE_COPY,
   HOME_SERVICE_SEARCH_CONFIG,
 } from "../constants/homeService";
 import { useDismiss } from "../hooks/useDismiss";
+import { usePlaceAutocomplete } from "../hooks/usePlaceAutocomplete";
 
 type HomeServiceSearchProps = {
   value: string;
@@ -42,32 +38,27 @@ export default function HomeServiceSearch({
   placeholder = HOME_SERVICE_COPY.searchPlaceholder,
   className = "",
 }: HomeServiceSearchProps) {
-  const [suggestions, setSuggestions] = useState<HomeServicePlaceSuggestion[]>(
-    [],
-  );
-  const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [rateLimited, setRateLimited] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const debounceTimerRef = useRef<number | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const listboxId = useId();
 
-  const cancelPendingSearch = useCallback(() => {
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-  }, []);
+  const handleAutocompleteResults = useCallback(
+    (nextSuggestions: HomeServicePlaceSuggestion[]) => {
+      setActiveIndex(nextSuggestions.length > 0 ? 0 : -1);
+    },
+    [],
+  );
 
-  useEffect(() => cancelPendingSearch, [cancelPendingSearch]);
+  const { suggestions, loading, hasSearched, rateLimited, search, reset } =
+    usePlaceAutocomplete({
+      minChars: HOME_SERVICE_SEARCH_CONFIG.minChars,
+      debounceMs: HOME_SERVICE_SEARCH_CONFIG.debounceMs,
+      onResults: handleAutocompleteResults,
+    });
 
   const closeDropdown = useCallback(() => {
     setIsOpen(false);
@@ -82,11 +73,7 @@ export default function HomeServiceSearch({
   });
 
   const handleSelect = (place: HomeServicePlaceSuggestion) => {
-    cancelPendingSearch();
-    setLoading(false);
-    setSuggestions([]);
-    setHasSearched(false);
-    setRateLimited(false);
+    reset();
     setIsOpen(false);
     setActiveIndex(-1);
     onSelectPlace(place);
@@ -95,69 +82,15 @@ export default function HomeServiceSearch({
 
   const handleInputChange = (next: string) => {
     onValueChange(next);
-    cancelPendingSearch();
-
-    const trimmed = next.trim();
-    if (trimmed.length < HOME_SERVICE_SEARCH_CONFIG.minChars) {
-      setSuggestions([]);
-      setHasSearched(false);
-      setRateLimited(false);
-      setLoading(false);
-      setIsOpen(false);
+    const startedSearch = search(next);
+    setIsOpen(startedSearch);
+    if (!startedSearch) {
       setActiveIndex(-1);
-      return;
     }
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    setLoading(true);
-    setRateLimited(false);
-    setIsOpen(true);
-
-    debounceTimerRef.current = window.setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `${HOME_SERVICE_API.autocomplete}?q=${encodeURIComponent(trimmed)}`,
-          { signal: controller.signal },
-        );
-        if (res.status === 429) {
-          setSuggestions([]);
-          setRateLimited(true);
-          setHasSearched(true);
-          setActiveIndex(-1);
-          return;
-        }
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data = (await res.json()) as HomeServiceAutocompleteResponse;
-        const nextSuggestions = Array.isArray(data.suggestions)
-          ? data.suggestions
-          : [];
-        setSuggestions(nextSuggestions);
-        setRateLimited(false);
-        setHasSearched(true);
-        setActiveIndex(nextSuggestions.length > 0 ? 0 : -1);
-      } catch (err) {
-        if ((err as { name?: string })?.name === "AbortError") return;
-        setSuggestions([]);
-        setRateLimited(false);
-        setHasSearched(true);
-        setActiveIndex(-1);
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }, HOME_SERVICE_SEARCH_CONFIG.debounceMs);
   };
 
   const handleClear = () => {
-    cancelPendingSearch();
-    setLoading(false);
-    setSuggestions([]);
-    setHasSearched(false);
-    setRateLimited(false);
+    reset();
     setIsOpen(false);
     setActiveIndex(-1);
     onClear();

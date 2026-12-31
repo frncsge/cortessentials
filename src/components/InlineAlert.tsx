@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { LuCircleAlert, LuX } from "react-icons/lu";
 
-type InlineAlertTone = "danger" | "warning";
+export type InlineAlertTone = "danger" | "warning";
 
-type InlineAlertProps = {
+export type InlineAlertProps = ComponentPropsWithRef<"div"> & {
   tone?: InlineAlertTone;
   floating?: boolean;
   compact?: boolean;
@@ -11,7 +11,6 @@ type InlineAlertProps = {
   dismissLabel?: string;
   onDismiss?: () => void;
   action?: ReactNode;
-  children: ReactNode;
 };
 
 const TONE_CLASSES: Record<InlineAlertTone, string> = {
@@ -27,7 +26,10 @@ export default function InlineAlert({
   dismissLabel = "Dismiss alert",
   onDismiss,
   action,
+  role = "alert",
+  className = "",
   children,
+  ...divProps
 }: InlineAlertProps) {
   const radiusClass = floating ? "rounded-2xl shadow-map-float" : "rounded-xl";
   const paddingClass = compact ? "px-4 py-2" : "p-4";
@@ -35,8 +37,9 @@ export default function InlineAlert({
 
   return (
     <div
-      role="alert"
-      className={`${radiusClass} ${paddingClass} border ${TONE_CLASSES[tone]} flex ${alignClass} justify-between gap-2 text-xs leading-relaxed`}
+      role={role}
+      className={`${radiusClass} ${paddingClass} border ${TONE_CLASSES[tone]} flex ${alignClass} justify-between gap-2 text-xs leading-relaxed ${className}`.trim()}
+      {...divProps}
     >
       <div className={`flex ${alignClass} gap-2 min-w-0 flex-1`}>
         {showIcon && (

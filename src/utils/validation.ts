@@ -91,3 +91,101 @@ export function validateEmail(raw: string): string | null {
 
   return null;
 }
+
+const MAX_CLIENT_NAME_LENGTH = 120;
+
+export type ClientDetailsFormValues = {
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+};
+
+export type ClientDetailsPayload = {
+  client_name: string;
+  client_phone: string;
+  client_email: string;
+  notes: string | null;
+};
+
+export type BookingDetailsField = "name" | "phone" | "email";
+export type BookingDetailsFieldErrors = Partial<
+  Record<BookingDetailsField, string>
+>;
+
+export type BookingDetailsValidationResult =
+  | {
+      ok: true;
+      payload: ClientDetailsPayload;
+    }
+  | {
+      ok: false;
+      errors: BookingDetailsFieldErrors;
+      firstInvalidField: BookingDetailsField;
+    };
+
+export function validateClientName(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return "Please enter your full name.";
+  }
+  if (trimmed.length > MAX_CLIENT_NAME_LENGTH) {
+    return `Name must be ${MAX_CLIENT_NAME_LENGTH} characters or less.`;
+  }
+  return null;
+}
+
+export function validateBookingDetails(
+  values: ClientDetailsFormValues,
+): BookingDetailsValidationResult {
+  const trimmedName = values.name.trim();
+  const trimmedEmail = values.email.trim();
+  const errors: BookingDetailsFieldErrors = {};
+
+  const nameError = validateClientName(values.name);
+  if (nameError) {
+    errors.name = nameError;
+  }
+
+  const phoneError = validatePhilippinePhone(values.phone);
+  if (phoneError) {
+    errors.phone = phoneError;
+  }
+
+  const emailError = validateEmail(trimmedEmail);
+  if (emailError) {
+    errors.email = emailError;
+  }
+
+  if (errors.name) {
+    return { ok: false, errors, firstInvalidField: "name" };
+  }
+  if (errors.phone) {
+    return { ok: false, errors, firstInvalidField: "phone" };
+  }
+  if (errors.email) {
+    return { ok: false, errors, firstInvalidField: "email" };
+  }
+
+  const normalizedPhone = normalizePhilippinePhone(values.phone);
+  if (!normalizedPhone) {
+    return {
+      ok: false,
+      errors: {
+        phone:
+          "Enter a valid PH mobile number (09XXXXXXXXX or +639XXXXXXXXX).",
+      },
+      firstInvalidField: "phone",
+    };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      client_name: trimmedName,
+      client_phone: normalizedPhone,
+      client_email: trimmedEmail,
+      notes: values.notes.trim() || null,
+    },
+  };
+}

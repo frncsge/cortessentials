@@ -1,11 +1,24 @@
 import {
-  useImperativeHandle,
-  useRef,
   type ComponentPropsWithRef,
   type ReactNode,
   type Ref,
 } from "react";
 import { useShake } from "../hooks/useShake";
+
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") {
+    ref(value);
+  } else if (ref) {
+    ref.current = value;
+  }
+}
+
+function mergeDescribedBy(
+  ...ids: Array<string | undefined>
+): string | undefined {
+  const joined = ids.filter(Boolean).join(" ");
+  return joined || undefined;
+}
 
 type BaseFieldProps = {
   id: string;
@@ -36,11 +49,12 @@ export function FormInput({
   endAdornment,
   className = "",
   onAnimationEnd,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   ref,
   ...inputProps
 }: FormInputProps) {
   const isInvalid = Boolean(error) || Boolean(hasError);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const wrapperShakeRef = useShake<HTMLDivElement>(
     shakeKey,
     Boolean(endAdornment) && isInvalid,
@@ -50,19 +64,21 @@ export function FormInput({
     !endAdornment && isInvalid,
   );
 
-  useImperativeHandle(ref as Ref<HTMLInputElement>, () =>
-    (endAdornment ? inputRef.current : inputShakeRef.current) as HTMLInputElement,
-  );
-
   const errorId = error ? `${id}-error` : undefined;
   const hintId = !error && hint ? `${id}-hint` : undefined;
+  const describedBy = mergeDescribedBy(ariaDescribedBy, errorId ?? hintId);
 
   const inputElement = (
     <input
-      ref={endAdornment ? inputRef : inputShakeRef}
+      ref={(node) => {
+        if (!endAdornment) {
+          inputShakeRef.current = node;
+        }
+        assignRef(ref, node);
+      }}
       id={id}
-      aria-invalid={isInvalid}
-      aria-describedby={errorId ?? hintId}
+      aria-invalid={ariaInvalid ?? isInvalid}
+      aria-describedby={describedBy}
       onAnimationEnd={(e) => {
         if (!endAdornment && e.animationName === "input-shake") {
           e.currentTarget.classList.remove("animate-input-shake");
@@ -128,19 +144,17 @@ export function FormTextarea({
   hint,
   className = "",
   onAnimationEnd,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   ref,
   ...textareaProps
 }: FormTextareaProps) {
   const isInvalid = Boolean(error) || Boolean(hasError);
   const textareaShakeRef = useShake<HTMLTextAreaElement>(shakeKey, isInvalid);
 
-  useImperativeHandle(
-    ref as Ref<HTMLTextAreaElement>,
-    () => textareaShakeRef.current as HTMLTextAreaElement,
-  );
-
   const errorId = error ? `${id}-error` : undefined;
   const hintId = !error && hint ? `${id}-hint` : undefined;
+  const describedBy = mergeDescribedBy(ariaDescribedBy, errorId ?? hintId);
 
   return (
     <div className="space-y-1 min-w-0">
@@ -155,10 +169,13 @@ export function FormTextarea({
       </label>
 
       <textarea
-        ref={textareaShakeRef}
+        ref={(node) => {
+          textareaShakeRef.current = node;
+          assignRef(ref, node);
+        }}
         id={id}
-        aria-invalid={isInvalid}
-        aria-describedby={errorId ?? hintId}
+        aria-invalid={ariaInvalid ?? isInvalid}
+        aria-describedby={describedBy}
         onAnimationEnd={(e) => {
           if (e.animationName === "input-shake") {
             e.currentTarget.classList.remove("animate-input-shake");

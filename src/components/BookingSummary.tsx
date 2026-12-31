@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BookingScheduleSummary,
   BookingServiceList,
   type BookingSummarySize,
 } from "./BookingSummaryParts";
-import type { Service } from "../types/serviceType";
+import type { BookableServiceSummary } from "../types/serviceType";
 import { toDateString } from "../utils/date";
 import { formatDuration } from "../utils/time";
 
@@ -17,7 +17,6 @@ const SUMMARY_STYLES: Record<
     totalRow: string;
     totalLabel: string;
     totalPrice: string;
-    cta: string;
   }
 > = {
   sm: {
@@ -27,7 +26,6 @@ const SUMMARY_STYLES: Record<
     totalRow: "pt-3 gap-3",
     totalLabel: "text-xs",
     totalPrice: "text-base",
-    cta: "text-xs sm:text-sm",
   },
   md: {
     card: "card p-5 sm:p-6 space-y-5",
@@ -36,17 +34,14 @@ const SUMMARY_STYLES: Record<
     totalRow: "pt-4 gap-4",
     totalLabel: "text-sm",
     totalPrice: "text-xl",
-    cta: "text-sm",
   },
 };
 
 type BookingSummaryProps = {
-  selectedServices: Service[];
+  selectedServices: BookableServiceSummary[];
   selectedDate?: string | null;
   selectedTime?: string | null;
-  ctaLabel?: string;
-  onCtaClick?: () => void;
-  ctaDisabled?: boolean;
+  footer?: ReactNode;
   size?: BookingSummarySize;
 };
 
@@ -54,9 +49,7 @@ export default function BookingSummary({
   selectedServices,
   selectedDate,
   selectedTime,
-  ctaLabel,
-  onCtaClick,
-  ctaDisabled,
+  footer,
   size = "md",
 }: BookingSummaryProps) {
   const styles = SUMMARY_STYLES[size];
@@ -124,17 +117,8 @@ export default function BookingSummary({
         </span>
       </div>
 
-      {/* Primary CTA */}
-      {ctaLabel && onCtaClick && (
-        <button
-          type="button"
-          onClick={onCtaClick}
-          disabled={ctaDisabled}
-          className={`btn-primary w-full ${styles.cta}`}
-        >
-          {ctaLabel}
-        </button>
-      )}
+      {/* Composable Footer Action Slot */}
+      {footer}
     </section>
   );
 }

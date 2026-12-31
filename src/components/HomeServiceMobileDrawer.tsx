@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   AnimatePresence,
   motion,
@@ -10,18 +10,15 @@ import { LuMapPinPlus } from "react-icons/lu";
 import {
   FALLBACK_PIN_LABEL,
   formatTravelDuration,
-  type HomeServiceRouteResponse,
-  type LatLng,
 } from "../../shared/homeService";
 import {
   HOME_SERVICE_COPY,
   HOME_SERVICE_TOOL_LABELS,
 } from "../constants/homeService";
 import { EASE_OUT_EXPO } from "../constants/motion";
-import HomeServiceEstimateCard, {
+import {
   EstimateEmptyPrompt,
-  EstimateLocationAlerts,
-  type SelectedPlaceInfo,
+  type EstimateRouteSummary,
 } from "./HomeServiceEstimateCard";
 import {
   MobileMapButton,
@@ -40,49 +37,45 @@ const DRAWER_ELASTIC = {
 type HomeServiceMobileDrawerProps = {
   expanded: boolean;
   onExpandedChange: (next: boolean) => void;
-  selectedCoords: LatLng | null;
-  selectedPlace: SelectedPlaceInfo | null;
-  routeData: HomeServiceRouteResponse | null;
+  hasSelection: boolean;
+  placeLabel: string | null;
+  routeSummary: EstimateRouteSummary | null;
   loadingRoute: boolean;
   loadingAddress: boolean;
   locatingUser: boolean;
-  outOfBoundsMessage: string | null;
-  geolocationError: string | null;
   routeError: string | null;
   onEnterAdjustPin: () => void;
   onUseMyLocation: () => void;
   onRecenterBohol: () => void;
-  onClearPin: () => void;
-  onDismissGeolocationError: () => void;
   onRetryRoute: () => void;
+  alerts?: ReactNode;
+  children: ReactNode;
 };
 
 export default function HomeServiceMobileDrawer({
   expanded,
   onExpandedChange,
-  selectedCoords,
-  selectedPlace,
-  routeData,
+  hasSelection,
+  placeLabel,
+  routeSummary,
   loadingRoute,
   loadingAddress,
   locatingUser,
-  outOfBoundsMessage,
-  geolocationError,
   routeError,
   onEnterAdjustPin,
   onUseMyLocation,
   onRecenterBohol,
-  onClearPin,
-  onDismissGeolocationError,
   onRetryRoute,
+  alerts,
+  children,
 }: HomeServiceMobileDrawerProps) {
   const dragControls = useDragControls();
   const reducedMotion = useReducedMotion();
   const didDragRef = useRef(false);
 
-  const canExpand = selectedCoords !== null;
+  const canExpand = hasSelection;
   const isExpanded = canExpand && expanded;
-  const pinLabel = selectedCoords
+  const pinLabel = hasSelection
     ? HOME_SERVICE_TOOL_LABELS.adjustPin
     : HOME_SERVICE_TOOL_LABELS.dropPin;
 
@@ -193,21 +186,7 @@ export default function HomeServiceMobileDrawer({
               className="overflow-hidden"
             >
               <div className="px-4 max-h-[60svh] overflow-y-auto">
-                <HomeServiceEstimateCard
-                  selectedCoords={selectedCoords}
-                  selectedPlace={selectedPlace}
-                  routeData={routeData}
-                  loadingRoute={loadingRoute}
-                  loadingAddress={loadingAddress}
-                  outOfBoundsMessage={outOfBoundsMessage}
-                  geolocationError={geolocationError}
-                  routeError={routeError}
-                  onClearPin={onClearPin}
-                  onRecenterBohol={onRecenterBohol}
-                  onDismissGeolocationError={onDismissGeolocationError}
-                  onRetryRoute={onRetryRoute}
-                  variant="bare"
-                />
+                {children}
               </div>
             </motion.div>
           ) : (
@@ -220,22 +199,16 @@ export default function HomeServiceMobileDrawer({
               className="overflow-hidden"
             >
               <div className={`px-4 space-y-2 ${canExpand ? "" : "pt-4"}`}>
-                <EstimateLocationAlerts
-                  outOfBoundsMessage={outOfBoundsMessage}
-                  geolocationError={geolocationError}
-                  onRecenterBohol={onRecenterBohol}
-                  onDismissGeolocationError={onDismissGeolocationError}
-                  compact
-                />
+                {alerts}
 
-                {!selectedCoords ? (
+                {!hasSelection ? (
                   <EstimateEmptyPrompt />
-                ) : loadingRoute && !routeData ? (
+                ) : loadingRoute && !routeSummary ? (
                   <div className="space-y-2 py-1">
                     <Skeleton className="h-5 w-24" />
                     <Skeleton className="h-3.5 w-44" />
                   </div>
-                ) : routeData ? (
+                ) : routeSummary ? (
                   <button
                     type="button"
                     onPointerDown={(e) => dragControls.start(e)}
@@ -245,16 +218,16 @@ export default function HomeServiceMobileDrawer({
                   >
                     <div className="flex items-baseline gap-2 min-w-0">
                       <span className="text-xl font-semibold tracking-tight text-dark tabular-nums">
-                        ₱{routeData.pricing.totalPhp}
+                        ₱{routeSummary.pricing.totalPhp}
                       </span>
                       <span className="text-xs text-muted tabular-nums truncate">
-                        {routeData.source === "at_shop"
+                        {routeSummary.source === "at_shop"
                           ? HOME_SERVICE_COPY.atShopLabel
-                          : `${routeData.pricing.distanceKm.toFixed(1)} km · ~${formatTravelDuration(routeData.durationSeconds)}`}
+                          : `${routeSummary.pricing.distanceKm.toFixed(1)} km · ~${formatTravelDuration(routeSummary.durationSeconds)}`}
                       </span>
                     </div>
                     <p className="text-xs text-secondary truncate mt-1">
-                      {selectedPlace?.primaryText ??
+                      {placeLabel ??
                         (loadingAddress
                           ? HOME_SERVICE_COPY.findingAddress
                           : FALLBACK_PIN_LABEL)}

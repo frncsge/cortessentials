@@ -4,12 +4,12 @@ import {
   BookingScheduleSummary,
   BookingServiceList,
 } from "./BookingSummaryParts";
-import type { Service } from "../types/serviceType";
+import type { BookableServiceSummary } from "../types/serviceType";
 import { formatCompactDate } from "../utils/date";
 import { formatDuration, formatTime } from "../utils/time";
 
 type CollapsibleBookingSummaryProps = {
-  selectedServices: Service[];
+  selectedServices: BookableServiceSummary[];
   selectedDate: string;
   selectedTime: string;
 };

@@ -1,5 +1,5 @@
 import { LuCalendar, LuClock } from "react-icons/lu";
-import type { Service } from "../types/serviceType";
+import type { BookableServiceSummary } from "../types/serviceType";
 import { formatDisplayDate, formatToolbarDate } from "../utils/date";
 import { addMinutesToTime, formatDuration, formatTime } from "../utils/time";
 
@@ -37,7 +37,7 @@ const SCHEDULE_STYLES: Record<
 };
 
 type BookingServiceListProps = {
-  services: Service[];
+  services: BookableServiceSummary[];
   size?: BookingSummarySize;
 };
 

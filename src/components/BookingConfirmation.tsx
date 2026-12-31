@@ -1,13 +1,13 @@
 import { useLayoutEffect } from "react";
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "motion/react";
-import type { Service } from "../types/serviceType";
+import type { BookableServiceSummary } from "../types/serviceType";
 import { MESSENGER_URL } from "../constants/links";
 import BookingSummary from "./BookingSummary";
 
 type BookingConfirmationProps = {
   clientName: string;
-  selectedServices: Service[];
+  selectedServices: BookableServiceSummary[];
   selectedDate: string;
   selectedTime: string;
   onBookAnother: () => void;

@@ -1,9 +1,13 @@
+import type { ComponentPropsWithRef } from "react";
 import { LuCheck, LuClock } from "react-icons/lu";
-import type { Service } from "../types/serviceType";
+import type { SelectableServiceItem } from "../types/serviceType";
 import { formatDuration } from "../utils/time";
 
-type SelectableServiceCardProps = {
-  service: Service;
+export type SelectableServiceCardProps = Omit<
+  ComponentPropsWithRef<"button">,
+  "children" | "onToggle"
+> & {
+  service: SelectableServiceItem;
   isSelected: boolean;
   onToggle: (id: string) => void;
 };
@@ -12,19 +16,29 @@ export default function SelectableServiceCard({
   service,
   isSelected,
   onToggle,
+  type = "button",
+  className = "",
+  onClick,
+  ...buttonProps
 }: SelectableServiceCardProps) {
   const description = service.description?.trim();
 
   return (
     <button
-      type="button"
-      onClick={() => onToggle(service.id)}
+      type={type}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!e.defaultPrevented) {
+          onToggle(service.id);
+        }
+      }}
       aria-pressed={isSelected}
       className={`card w-full border p-4 sm:p-5 text-left flex items-start justify-between gap-4 cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 ${
         isSelected
           ? "bg-surface-subtle border-dark"
           : "border-border-strong hover:bg-hover-subtle hover:border-border-hover"
-      }`}
+      } ${className}`.trim()}
+      {...buttonProps}
     >
       <div className="flex items-start gap-3.5 min-w-0">
         <span

@@ -44,6 +44,7 @@ type GenerateSlotsParams = {
   busyRanges: BusyRange[];
   isToday: boolean;
   intervalMinutes?: number;
+  now?: Date;
 };
 
 export function generateAvailableSlots({
@@ -53,12 +54,12 @@ export function generateAvailableSlots({
   busyRanges,
   isToday,
   intervalMinutes = 30,
+  now = new Date(),
 }: GenerateSlotsParams): string[] {
   if (durationMinutes <= 0) return [];
 
   const openMinutes = timeToMinutes(openTime);
   const closeMinutes = timeToMinutes(closeTime);
-  const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
   const parsedBusy = busyRanges.map((range) => ({

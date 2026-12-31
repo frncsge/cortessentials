@@ -11,30 +11,34 @@ import {
 } from "motion/react";
 import { HOME_SERVICE_PRICING } from "../../shared/homeService";
 import { HOME_SERVICE_URL } from "../constants/links";
-import { SCRAMBLE_REPLAY_EVENT } from "../utils/sectionNavigation";
+import { useDigitScramble } from "../hooks/useDigitScramble";
+import {
+  SECTION_NAVIGATE_EVENT,
+  type SectionNavigateEventDetail,
+} from "../utils/sectionNavigation";
 import MessengerLink from "./MessengerLink";
 import scissorImg from "../assets/scissor.webp";
 
+const SECTION_ID = "home-service";
 const TARGET_DIGITS = String(HOME_SERVICE_PRICING.basePricePhp);
 const SCRAMBLE_DURATION_MS = 2200;
 const SCRAMBLE_STEP_MS = 35;
-
-function randomOtherDigit(prev: string): string {
-  const next = Math.floor(Math.random() * 9);
-  const prevNum = Number(prev);
-  return String(next >= prevNum ? next + 1 : next);
-}
 
 function HomeServiceSection() {
   const prefersReducedMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const priceRef = useRef<HTMLHeadingElement>(null);
-  const hasScrambledRef = useRef(false);
-  const frameIdRef = useRef(0);
 
   const isPriceInView = useInView(priceRef, { amount: 0.35 });
-  const [displayDigits, setDisplayDigits] = useState(TARGET_DIGITS);
   const [replayNonce, setReplayNonce] = useState(0);
+
+  const displayDigits = useDigitScramble(TARGET_DIGITS, {
+    active: isPriceInView,
+    reducedMotion: Boolean(prefersReducedMotion),
+    replayNonce,
+    durationMs: SCRAMBLE_DURATION_MS,
+    stepMs: SCRAMBLE_STEP_MS,
+  });
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -51,71 +55,30 @@ function HomeServiceSection() {
   const scissorParallaxY = useTransform(smoothProgress, [0, 1], [64, -28]);
 
   useEffect(() => {
-    const handleReplay = () => {
-      hasScrambledRef.current = false;
+    const triggerReplay = () => {
       setReplayNonce((n) => n + 1);
     };
 
-    const handleHashChange = () => {
-      if (window.location.hash === "#home-service") {
-        handleReplay();
+    const handleSectionNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<SectionNavigateEventDetail>).detail;
+      if (detail?.sectionId === SECTION_ID) {
+        triggerReplay();
       }
     };
 
-    window.addEventListener(SCRAMBLE_REPLAY_EVENT, handleReplay);
+    const handleHashChange = () => {
+      if (window.location.hash === `#${SECTION_ID}`) {
+        triggerReplay();
+      }
+    };
+
+    window.addEventListener(SECTION_NAVIGATE_EVENT, handleSectionNavigate);
     window.addEventListener("hashchange", handleHashChange);
     return () => {
-      window.removeEventListener(SCRAMBLE_REPLAY_EVENT, handleReplay);
+      window.removeEventListener(SECTION_NAVIGATE_EVENT, handleSectionNavigate);
       window.removeEventListener("hashchange", handleHashChange);
     };
   }, []);
-
-  useEffect(() => {
-    return () => cancelAnimationFrame(frameIdRef.current);
-  }, []);
-
-  useEffect(() => {
-    if (!isPriceInView || prefersReducedMotion || hasScrambledRef.current) {
-      return;
-    }
-
-    hasScrambledRef.current = true;
-    cancelAnimationFrame(frameIdRef.current);
-
-    let startTime = 0;
-    let lastStepTime = -SCRAMBLE_STEP_MS;
-    let current = TARGET_DIGITS.split("");
-    const count = current.length;
-
-    const tick = (now: number) => {
-      if (startTime === 0) startTime = now;
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / SCRAMBLE_DURATION_MS, 1);
-
-      if (progress >= 1) {
-        setDisplayDigits(TARGET_DIGITS);
-        frameIdRef.current = 0;
-        return;
-      }
-
-      if (elapsed - lastStepTime >= SCRAMBLE_STEP_MS) {
-        lastStepTime = elapsed;
-        current = current.map((char, index) => {
-          const lockThreshold =
-            count === 1 ? 1 : 0.55 + (index / (count - 1)) * 0.45;
-          if (progress >= lockThreshold) {
-            return TARGET_DIGITS[index];
-          }
-          return randomOtherDigit(char);
-        });
-        setDisplayDigits(current.join(""));
-      }
-
-      frameIdRef.current = requestAnimationFrame(tick);
-    };
-
-    frameIdRef.current = requestAnimationFrame(tick);
-  }, [isPriceInView, prefersReducedMotion, replayNonce]);
 
   const fadeUp = (delay: number) =>
     prefersReducedMotion

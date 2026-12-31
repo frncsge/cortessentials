@@ -1,12 +1,12 @@
 import { LuScissors } from "react-icons/lu";
-import type { Service } from "../types/serviceType";
+import type { SelectableServiceItem } from "../types/serviceType";
 import BookingStepHeader from "./BookingStepHeader";
 import EmptyStateBox from "./EmptyStateBox";
 import SelectableServiceCard from "./SelectableServiceCard";
 import { BookingServiceCardSkeleton } from "./Skeleton";
 
 type BookingServiceStepProps = {
-  services: Service[];
+  services: SelectableServiceItem[];
   selectedIds: string[];
   loading: boolean;
   onToggle: (id: string) => void;
